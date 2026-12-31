@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en" data-theme="larpers">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mascot, a daily planner with a companion on your screen</title>
+<meta name="description" content="A daily planner for Mac and Windows with a companion that lives on your screen, keeps your place, and gets you to start. Timetable, tasks, gym, journal and screenshots. Works offline.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; base-uri 'none'; form-action 'none'">
+<meta property="og:title" content="The planner for people who refuse to be average"><meta property="og:description" content="A daily planner with a companion on your screen. For Mac and Windows."><meta property="og:image" content="https://swastik221.github.io/utility/og.png"><meta property="og:type" content="website"><meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/png" href="./icon.png"><link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<a class="skip" href="#download">Skip to download</a>
+<header class="top"><a class="mark" href="#top">Mascot</a><div class="switch" role="group" aria-label="Choose a world"><button type="button" data-set="larpers" aria-pressed="true">LARPERS</button><button type="button" data-set="nerds" aria-pressed="false">NERDS</button></div><a class="topdl" href="#download">Download</a></header>
+
+<main id="top">
+<section class="hero">
+  <canvas id="cover" aria-hidden="true"></canvas>
+  <div class="herotext">
+    <h1><span>The planner for people who refuse to be average.</span></h1>
+    <p><span>Someone who lives on your screen, holds your whole day, and gets you to start.</span></p>
+    <div class="get"><a class="btn hot" data-dl="mac" href="https://github.com/Swastik221/utility/releases/latest/download/Mascot-mac-arm64.dmg">Download for Mac</a><a class="btn" data-dl="win" href="https://github.com/Swastik221/utility/releases/latest/download/Mascot-windows-setup.exe">Download for Windows</a></div>
+    <p class="fine"><span>Free download. Works offline. No account. <a href="#download">Intel Mac and other details</a></span></p>
+  </div>
+  <div class="talk">
+    <p class="bubble" id="said" role="status">Talk to me. I am real.</p>
+    <div class="who" id="hero"></div>
+    <form id="ask"><label class="vh" for="q">Say something to the mascot</label><input id="q" maxlength="200" autocomplete="off" placeholder="add gym at 6 for an hour"><button class="btn hot" type="submit">Say it</button></form>
+    <div class="tries"><button type="button">I'm stuck</button><button type="button">What's left?</button><button type="button">When am I done?</button><button type="button">I'm tired</button></div>
+  </div>
+</section>
+
+<section class="band start"><div class="in two">
+  <div><h2>Starting is the hard part. So make it tiny.</h2>
+  <p>You do not need more discipline to begin. You need a smaller beginning. Press one button and give your worst task two minutes. After that you may stop. Most days, you will not want to.</p>
+  <p>If you drift, your companion asks once. If the day falls apart, it builds a new plan from this minute, without a word about the morning.</p></div>
+  <div class="timer" aria-label="Try the two minute start"><p id="clock" role="timer">2:00</p><p id="clockt">Write the first sentence</p><button class="btn hot" id="go" type="button">Just 2 minutes</button></div>
+</div></section>
+
+<section class="band"><div class="in">
+  <h2>Your whole day, not only your work.</h2>
+  <div class="tabs" role="tablist" aria-label="Screens of the app"><button role="tab" id="t0" aria-controls="shot" aria-selected="true" data-shot="today">Today</button><button role="tab" id="t1" aria-controls="shot" aria-selected="false" tabindex="-1" data-shot="planner">Planner</button><button role="tab" id="t2" aria-controls="shot" aria-selected="false" tabindex="-1" data-shot="workout">Workout</button><button role="tab" id="t3" aria-controls="shot" aria-selected="false" tabindex="-1" data-shot="journal">Journal</button></div>
+  <figure id="shot" role="tabpanel" aria-labelledby="t0"><img id="shotimg" width="1240" height="820" src="./shots/larpers-today.png" alt="The Today page"><figcaption id="shotcap"></figcaption></figure>
+</div></section>
+
+<section class="band cast"><div class="in">
+  <h2>Pick who keeps you company.</h2>
+  <p class="lead">Choose one and they will follow you down this page. In the app they float over everything else you do.</p>
+  <div class="grid" id="cast"></div>
+  <div class="own"><div><h3>Or bring your own hero</h3><p>Any photo becomes a living pixel face. Try it here. The picture never leaves your browser.</p><label class="btn" for="photo">Choose a photo</label><input class="vh" id="photo" type="file" accept="image/*"></div><div id="own" class="ownface"></div></div>
+</div></section>
+
+<section class="band"><div class="in">
+  <h2>Small tools, one click away.</h2>
+  <dl class="tools"><div><dt>Screenshots</dt><dd>Grab an area, a window or the screen. It is copied, saved, searchable, and attached to what you are working on.</dd></div><div><dt>Notes</dt><dd>One shortcut, one line, gone from your head.</dd></div><div><dt>Focus timer</dt><dd>Counts down on your task. Your companion goes quiet, then tells you to breathe.</dd></div><div><dt>Clipboard history</dt><dd>Off until you ask for it. Passwords and card numbers are skipped.</dd></div><div><dt>Meetings</dt><dd>Paste your private Google, Outlook or iCloud calendar link. You get a nudge five minutes before, with a Join button.</dd></div><div><dt>Water, food, sleep</dt><dd>Gentle, normal or strict. Never more than one soft reminder every half hour.</dd></div></dl>
+</div></section>
+
+<section class="band private"><div class="in two">
+  <h2>It watches your back, not your screen.</h2>
+  <ul><li>Everything stays on your computer. There is no account and no server.</li><li>Your journal is encrypted, with an optional passcode.</li><li>It never reads your screen or tracks which apps you use.</li><li>It goes online for two things only: the calendar you connect, and an update check when you press the button.</li><li>The code is open, so you can check all of this. <a href="https://github.com/Swastik221/utility">Read it on GitHub</a></li></ul>
+</div></section>
+
+<section class="band get2" id="download"><div class="in">
+  <h2>Download Mascot</h2>
+  <div class="two cards">
+    <article><h3>Mac</h3><p>macOS 13 or later</p><a class="btn hot" href="https://github.com/Swastik221/utility/releases/latest/download/Mascot-mac-arm64.dmg">Apple chip (M1 or newer)</a><a class="btn" href="https://github.com/Swastik221/utility/releases/latest/download/Mascot-mac-x64.dmg">Intel Mac</a>
+      <details><summary>Opening it the first time</summary><p>Mascot is new and not yet registered with Apple, so your Mac will stop it once.</p><ol><li>Open the download and drag Mascot into Applications.</li><li>Open Mascot. When your Mac says it could not verify it, choose Done.</li><li>Open System Settings, then Privacy and Security. Scroll down and choose Open Anyway.</li></ol></details></article>
+    <article><h3>Windows</h3><p>Windows 10 or 11, 64-bit</p><a class="btn hot" href="https://github.com/Swastik221/utility/releases/latest/download/Mascot-windows-setup.exe">Windows installer</a>
+      <details><summary>Opening it the first time</summary><p>Mascot is new and not yet registered with Microsoft, so Windows may show a blue warning.</p><ol><li>Open the download.</li><li>If you see "Windows protected your PC", choose More info, then Run anyway.</li></ol></details></article>
+  </div>
+  <p class="fine">Want to be sure your download is genuine? Compare it with the <a href="https://github.com/Swastik221/utility/releases/latest/download/SHA256SUMS.txt">published checksums</a>. You can see every version on the <a href="https://github.com/Swastik221/utility/releases">releases page</a>.</p>
+</div></section>
+</main>
+<footer class="band"><div class="in"><p>Mascot is open source under the Apache 2.0 licence. <a href="https://github.com/Swastik221/utility/issues">Report a problem</a></p><p class="fine">The historical characters are original drawings inspired by people from history. They are not endorsements.</p></div></footer>
+<div id="friend" aria-hidden="true"></div>
+<script type="module" src="./main.ts"></script>
+</body></html>
