@@ -132,7 +132,7 @@ export interface AppState extends Persisted {
   journalLocked: boolean
   hasPasscode: boolean
   canTouchId: boolean
-  platform: 'mac' | 'windows' | 'other'
+  platform: 'mac' | 'windows' | 'android' | 'other'
   appVersion: string
   shortcutErrors: string[]
   notice: string | null

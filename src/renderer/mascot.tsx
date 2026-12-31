@@ -6,6 +6,7 @@ import type { Nudge } from '@shared/nudges'
 import { character } from '@shared/voice'
 import { bridge, useApp } from './ui/bridge'
 import { Mascot, type Life } from './ui/Mascot'
+import { media } from './ui/media'
 
 const App = () => {
   const s = useApp()
@@ -37,7 +38,7 @@ const App = () => {
   const id = s.settings.mascot
   const mood = nudge?.mood ?? (s.focus?.kind === 'break' ? 'rest' : 'normal')
   return <div data-testid="mascot" style={{ width: '100vw', height: '100vh', display: 'grid', placeItems: 'end center', transition: 'scale 200ms cubic-bezier(.2, 1.6, .4, 1)', transformOrigin: '50% 100%', scale: over && !look?.held ? '1' : '.95', cursor: look?.held ? 'grabbing' : 'grab' }}>
-    <Mascot id={id} size={innerWidth} photo={s.settings.customFace && `/media/images/${s.settings.customFace}`} label={`${character(id).name}, your companion`} life={{ look, mood, talking: !!nudge, react }} />
+    <Mascot id={id} size={innerWidth} photo={s.settings.customFace && media('images', s.settings.customFace)} label={`${character(id).name}, your companion`} life={{ look, mood, talking: !!nudge, react }} />
   </div>
 }
 document.body.style.background = 'transparent'

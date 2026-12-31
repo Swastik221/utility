@@ -45,9 +45,11 @@ export const Planner = () => {
   const [day, setDay] = useState(today), [mode, setMode] = useState<'day' | 'routine'>('day'), [wd, setWd] = useState(weekday(today))
   const [edit, setEdit] = useState<Edit | null>(null), [task, setTask] = useState<string | null>(null)
   const [drag, setDrag] = useState<{ id: string; start: number; end: number } | null>(null)
-  const from = useRef<{ y: number; item: Item; size: boolean; moved: boolean } | null>(null)
+  const from = useRef<{ y: number; item: Item; size: boolean; moved: boolean; held: boolean } | null>(null), hold = useRef<ReturnType<typeof setTimeout>>(undefined)
   const grid = useRef<HTMLDivElement>(null), box = useRef<HTMLDivElement>(null)
-  const routine = mode === 'routine'
+  const routine = mode === 'routine', phone = s.platform === 'android'
+  // While a block is being dragged by touch, the page underneath must stay still
+  useEffect(() => { const g = grid.current!, f = (e: TouchEvent) => { if (from.current?.held) e.preventDefault() }; g.addEventListener('touchmove', f, { passive: false }); return () => g.removeEventListener('touchmove', f) }, [])
   const items = useMemo(() => routine
     ? s.routine.filter(b => b.days.includes(wd)).map((b): Item => ({ id: b.id, type: 'block', kind: b.kind, title: b.title, start: b.start, end: b.start + b.length, fixed: !b.flexible, done: false }))
     : timeline(s, day), [s, day, routine, wd])
@@ -72,9 +74,9 @@ export const Planner = () => {
     const start = Math.min(1435, Math.max(0, item.start + d))
     return { id: item.id, start, end: start + len }
   }
-  const down = (e: PE, item: Item, size: boolean) => { if (item.type === 'meeting' || e.button !== 0) return; e.stopPropagation(); (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); from.current = { y: e.clientY, item, size, moved: false } }
-  const move = (e: PE) => { const f = from.current; if (!f) return; if (Math.abs(e.clientY - f.y) > 3) f.moved = true; if (f.moved) setDrag(place(f, e.clientY - f.y)) }
-  const up = (e: PE) => { const f = from.current; from.current = null; if (!f) return; setDrag(null); if (f.moved) { const p = place(f, e.clientY - f.y); if (p.start !== f.item.start || p.end !== f.item.end) write(f.item, p.start, p.end) } else openItem(f.item) }
+  const down = (e: PE, item: Item, size: boolean) => { if (item.type === 'meeting' || e.button !== 0) return; e.stopPropagation(); const el = e.currentTarget as HTMLElement, id = e.pointerId; from.current = { y: e.clientY, item, size, moved: false, held: e.pointerType !== 'touch' }; if (e.pointerType === 'touch') { clearTimeout(hold.current); hold.current = setTimeout(() => { const f = from.current; if (!f) return; f.held = true; el.setPointerCapture(id); navigator.vibrate?.(12); setDrag({ id: item.id, start: item.start, end: item.end }) }, 320) } else el.setPointerCapture(id) }
+  const move = (e: PE) => { const f = from.current; if (!f) return; if (!f.held) { if (Math.abs(e.clientY - f.y) > 10) { clearTimeout(hold.current); from.current = null } return } if (Math.abs(e.clientY - f.y) > 3) f.moved = true; if (f.moved) setDrag(place(f, e.clientY - f.y)) }
+  const up = (e: PE) => { clearTimeout(hold.current); const f = from.current; from.current = null; if (!f) return; setDrag(null); if (f.moved) { const p = place(f, e.clientY - f.y); if (p.start !== f.item.start || p.end !== f.item.end) write(f.item, p.start, p.end) } else openItem(f.item) }
   const openItem = (i: Item) => {
     if (i.type === 'task') return setTask(i.id)
     if (i.type === 'meeting') return
@@ -100,7 +102,7 @@ export const Planner = () => {
           return <div key={i.id} role="button" tabIndex={0} data-testid={`item-${i.type}`} className={`ev k-${i.kind}`} data-done={i.done || undefined} data-drag={drag?.id === i.id || undefined} data-bad={bad.has(i.id) || undefined} data-short={tall < 34 || undefined}
             aria-label={`${i.title}, ${clock(i.start, h)} to ${clock(i.end, h)}${i.type === 'meeting' ? ', meeting' : '. Arrow keys move it, Shift and arrows change its length'}`}
             style={{ top: i.start * PX, height: Math.max(15, tall - 2), left: `calc(58px + (100% - 66px) * ${c.col / c.of})`, width: `calc((100% - 66px) / ${c.of} - 3px)` }}
-            onPointerDown={e => down(e, i, false)} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { from.current = null; setDrag(null) }} onKeyDown={e => key(e, i)}>
+            onPointerDown={e => down(e, i, false)} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { clearTimeout(hold.current); from.current = null; setDrag(null) }} onContextMenu={e => { if (phone) e.preventDefault() }} onKeyDown={e => key(e, i)}>
             <span className="evt cut">{i.title}</span><span className="small num cut">{clock(i.start, h)} · {duration(i.end - i.start)}</span>
             {m?.link && <Btn k="sm" onPointerDown={e => e.stopPropagation()} onClick={() => void command({ type: 'meeting.join', id: m.id })}>Join</Btn>}
             {i.type !== 'meeting' && <i className="size" onPointerDown={e => down(e, i, true)} onPointerMove={move} onPointerUp={up} />}
@@ -108,10 +110,10 @@ export const Planner = () => {
         })}
         {!routine && day === today && <div className="nowline" style={{ top: minutesOf(now) * PX }} aria-hidden />}
       </div></div>
-      <aside className="col">{routine ? <p className="soft">Drag blocks to move them, or drag the lower edge to resize. Double-click an empty spot to add one.</p> : <>
+      <aside className="col">{routine ? <p className="soft">{phone ? 'Hold a block, then drag to move it. Hold its lower edge to change its length. Double-tap an empty spot to add one.' : 'Drag blocks to move them, or drag the lower edge to resize. Double-click an empty spot to add one.'}</p> : <>
         {allDay.map(m => <p key={m.id} className="tag" style={{ alignSelf: 'flex-start' }}>{m.title}</p>)}
         <h2>Not scheduled</h2>
-        {loose.length ? <ul className="tasks">{loose.map(t => <li key={t.id} draggable onDragStart={e => { e.dataTransfer.setData('text/task', t.id); e.dataTransfer.effectAllowed = 'move' }}><button type="button" className="tt cut" onClick={() => setTask(t.id)}>{t.title}</button><span className="soft small num">{duration(t.minutes)}</span></li>)}</ul> : <p className="empty small">Tasks without a time appear here. Drag one onto the day to give it a time.</p>}
+        {loose.length ? <ul className="tasks">{loose.map(t => <li key={t.id} draggable onDragStart={e => { e.dataTransfer.setData('text/task', t.id); e.dataTransfer.effectAllowed = 'move' }}><button type="button" className="tt cut" onClick={() => setTask(t.id)}>{t.title}</button><span className="soft small num">{duration(t.minutes)}</span></li>)}</ul> : <p className="empty small">{phone ? 'Tasks without a time appear here. Tap one to give it a time.' : 'Tasks without a time appear here. Drag one onto the day to give it a time.'}</p>}
         {loose.length > 0 && day === today && <Btn k="sm" onClick={() => void act({ type: 'day.replan' }, 'Fitted into the rest of your day.')}>Fit them in for me</Btn>}
         {bad.size > 0 && <p className="notice small">A task overlaps a meeting. Move one of them.</p>}
         {s.days[day] && <Btn k="bare sm" onClick={() => void act({ type: 'day.reset', day }, 'Back to your routine.')}>Reset this day to the routine</Btn>}
