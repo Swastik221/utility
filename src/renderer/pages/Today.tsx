@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import type { Page } from '@shared/ipc'
 import { quoteOfDay } from '@shared/quotes'
 import { activeTask, currentItem, focusLeft, forecast, inOrder, leftovers, overrun, spent, tasksFor, timeline, workoutFor } from '@shared/schedule'
@@ -6,7 +6,7 @@ import { SECTIONS, type Section, type Task } from '@shared/schema'
 import { clock, dayKey, duration, longDate, minutesOf } from '@shared/time'
 import { pick } from '@shared/voice'
 import { setsDone, setsPlanned } from '@shared/workout'
-import { act, bridge, command, toast, uid, useDraft, useNow, useState$ } from '../ui/bridge'
+import { act, bridge, command, eager, toast, uid, useDraft, useNow, useState$ } from '../ui/bridge'
 import { figureOf } from '../art/figure'
 import { burst } from '../ui/burst'
 import { Cover } from '../ui/Cover'
@@ -15,14 +15,17 @@ import { FigureCover } from '../ui/Figure'
 import { Adjust, FocusButton } from '../ui/Timer'
 import { Btn, Icon, Modal, Toggle } from '../ui/kit'
 import { TaskSheet } from './Tasks'
+import { media } from '../ui/media'
 
 export const mmss = (ms: number) => { const s = Math.ceil(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` }
 const hash = (k: string) => [...k].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 100_003, 7)
 
 export const AskBar = () => {
   const [t, set] = useState(''), [r, setR] = useState('')
+  // On a phone the answer covers the page below, so it steps aside once it has been read
+  useEffect(() => { if (!r || eager) return; const id = setTimeout(() => setR(''), 5000 + r.length * 45); return () => clearTimeout(id) }, [r])
   return <form className="askbar" onSubmit={e => { e.preventDefault(); const q = t.trim(); if (!q) return; set(''); void bridge.say(q).then(x => setR(x.text)) }}>
-    <Icon n="plus" /><input aria-label="Add or ask" maxLength={500} placeholder='Add "gym at 6 for an hour", or ask "what is left?"' value={t} onChange={e => { set(e.target.value); if (r) setR('') }} />{t && <Btn k="hot sm" type="submit">Go</Btn>}
+    <Icon n="plus" /><input aria-label="Add or ask" maxLength={500} placeholder={eager || innerWidth > 700 ? 'Add "gym at 6 for an hour", or ask "what is left?"' : 'Try "gym at 6 for an hour"'} value={t} onChange={e => { set(e.target.value); if (r) setR('') }} />{t && <Btn k="hot sm" type="submit">Go</Btn>}
     {r && <p role="status" className="reply float">{r}</p>}
   </form>
 }
@@ -54,7 +57,7 @@ const Hero = ({ now, open }: { now: number; open: (t: Task) => void }) => {
 
 export const Today = ({ go }: { go: (p: Page) => void }) => {
   const s = useState$(), set = s.settings, now = useNow(), v = set.theme, h = set.hour12
-  const today = dayKey(now), minute = minutesOf(now)
+  const today = dayKey(now), minute = minutesOf(now), phone = s.platform === 'android'
   const [open, setOpen] = useState<string | null>(null), [arrange, setArrange] = useState(false)
   const tasks = tasksFor(s, today), todo = inOrder(tasks.filter(t => !t.doneAt)), done = tasks.filter(t => t.doneAt)
   const plan = forecast(s, now), items = timeline(s, today), cur = currentItem(items, minute), old = leftovers(s, today)
@@ -78,14 +81,14 @@ export const Today = ({ go }: { go: (p: Page) => void }) => {
     fitness: <section className="card" key="fitness"><div className="row between"><h2>Workout</h2>{ses?.finishedAt && <span className="tag">Done</span>}</div>
       {w || ses ? <><p>{ses?.name ?? w!.name}</p><p className="soft small">{ses ? `${setsDone(ses)} of ${setsPlanned(ses)} sets logged` : `${w!.exercises.length} exercises`}</p><Btn k="sm" onClick={() => go('workout')}>{ses ? (ses.finishedAt ? 'See it' : 'Continue') : 'Open'}</Btn></> : <p className="empty">{pick(v, 'Rest day. Recovery is part of the plan.', 'Rest day. Those count too.')}</p>}</section>,
     personal: <section className="card" key="personal"><div className="row between"><h2>Journal</h2><Btn k="bare sm" onClick={() => go('journal')}>Open</Btn></div>{s.journalLocked ? <p className="empty">Locked. Open the journal to unlock it.</p> : <textarea aria-label="Today's journal" rows={4} placeholder={minute < 960 ? pick(v, 'What must happen today?', 'What would make today good?') : pick(v, 'What did today teach you?', 'What went well today?')} value={line} onChange={e => setLine(e.target.value)} />}</section>,
-    utilities: <section className="card" key="utilities"><h2>Quick actions</h2><div className="quicks">{([['camera', 'Screenshot', () => command({ type: 'capture', mode: 'area' })], ['timer', 'Focus', () => act({ type: 'focus.start', kind: 'focus', minutes: set.focusMinutes, taskId: activeTask(s)?.id ?? null })], ['cup', 'Break', () => act({ type: 'focus.start', kind: 'break', minutes: set.breakMinutes, taskId: null })], ['drop', 'Water', () => act({ type: 'care.water' }, pick(v, 'Good. Back to it.', 'Cheers!'))], ['clip', 'Clipboard', async () => go('utilities')], ['note', 'Notes', async () => go('utilities')]] as const).map(([i, l, f]) => <button key={l} type="button" onClick={() => void f()}><Icon n={i} size={19} />{l}</button>)}</div></section>
+    utilities: <section className="card" key="utilities"><h2>Quick actions</h2><div className="quicks">{([['camera', phone ? 'Picture' : 'Screenshot', () => command({ type: 'capture', mode: 'area' })], ['timer', 'Focus', () => act({ type: 'focus.start', kind: 'focus', minutes: set.focusMinutes, taskId: activeTask(s)?.id ?? null })], ['cup', 'Break', () => act({ type: 'focus.start', kind: 'break', minutes: set.breakMinutes, taskId: null })], ['drop', 'Water', () => act({ type: 'care.water' }, pick(v, 'Good. Back to it.', 'Cheers!'))], [phone ? 'bolt' : 'clip', phone ? 'Workout' : 'Clipboard', async () => go(phone ? 'workout' : 'utilities')], ['note', 'Notes', async () => go('utilities')]] as const).map(([i, l, f]) => <button key={l} type="button" onClick={() => void f()}><Icon n={i} size={19} />{l}</button>)}</div></section>
   }
   const order = [...set.order, ...SECTIONS.filter(x => !set.order.includes(x))]
   const shown = order.filter(x => !set.hidden.includes(x))
   const names: Record<Section, string> = { overview: 'Timetable', tasks: 'Tasks', fitness: 'Workout', personal: 'Journal', utilities: 'Quick actions' }
   const shift = (x: Section, d: number) => { const l = [...order], i = l.indexOf(x), j = i + d; if (j < 0 || j >= l.length) return; [l[i], l[j]] = [l[j]!, l[i]!]; void act({ type: 'settings.patch', patch: { order: l } }) }
   return <div className="today">
-    {v === 'larpers' && set.cover !== 'off' ? <header className="cover"><Cover seed={seed} height={300} photo={set.cover === 'custom' && set.coverFile ? `/media/images/${set.coverFile}` : null} />
+    {v === 'larpers' && set.cover !== 'off' ? <header className="cover"><Cover seed={seed} height={300} photo={set.cover === 'custom' && set.coverFile ? media('images', set.coverFile) : null} />
       <div className="over"><span className="chip">{longDate(today)}</span>{set.quotes ? <figure><blockquote><span>{quote.text}</span></blockquote><figcaption><span className="chip small">{quote.by}, {quote.source}</span></figcaption></figure> : <h1><span className="chip">{hello}</span></h1>}</div>
       <div className="covert row"><Btn k="sm" icon="refresh" aria-label="New cover" title="New cover" onClick={() => void act({ type: 'settings.patch', patch: { coverSeed: Math.floor(Math.random() * 1_000_000), cover: 'generated' } })} /><Btn k="sm" icon="pin" aria-label="Keep this cover" title={set.coverPinned ? 'Change it daily again' : 'Keep this cover'} aria-pressed={set.coverPinned} onClick={() => void act({ type: 'settings.patch', patch: set.coverPinned ? { coverPinned: false } : { coverPinned: true, coverSeed: seed } })} /></div></header>
       : v === 'nerds' && set.cover !== 'off' ? <header className="cover fig"><FigureCover seed={seed} height={286} />

@@ -49,6 +49,8 @@ export const command = async (c: Command, quiet = false): Promise<Result> => {
   return r
 }
 export const uid = () => crypto.randomUUID()
+/** On a phone, putting the cursor somewhere by itself would throw the keyboard over the page. */
+export const eager = document.documentElement.dataset.platform !== 'android'
 
 /** Re-renders on a beat, lined up with the clock so minutes change on time. */
 export const useNow = (ms = 1000): number => {

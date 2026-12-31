@@ -1,0 +1,20 @@
+{
+  "appId": "app.stoic.planner",
+  "appName": "Stoic",
+  "webDir": "android-dist",
+  "backgroundColor": "#0b0a0a",
+  "android": {
+    "allowMixedContent": false,
+    "minWebViewVersion": 111
+  },
+  "server": {
+    "androidScheme": "https",
+    "hostname": "localhost",
+    "errorPath": "old.html"
+  },
+  "plugins": {
+    "SystemBars": {
+      "insetsHandling": "css"
+    }
+  }
+}

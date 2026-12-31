@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { MascotId, Settings } from '@shared/schema'
 import { STARTER_INFO, STARTERS, type Starter } from '@shared/starters'
 import { CHARACTERS } from '@shared/voice'
-import { act } from '../ui/bridge'
+import { act, eager } from '../ui/bridge'
 import { Cover } from '../ui/Cover'
 import { drawFigure } from '../art/figure'
 import { Btn, Field, TimeInput, Toggle } from '../ui/kit'
@@ -46,7 +46,7 @@ export const Onboarding = () => {
   return <div className="setup scroll">{step === 1 ? <form className="col" onSubmit={e => { e.preventDefault(); setStep(2) }}>
     <h1>{theme === 'larpers' ? 'Set the terms.' : 'Let us set up your day.'}</h1>
     <p className="soft">This makes a first timetable. You can change every part of it later.</p>
-    <Field label="What should I call you? (optional)"><input value={name} maxLength={60} autoFocus onChange={e => setName(e.target.value)} /></Field>
+    <Field label="What should I call you? (optional)"><input value={name} maxLength={60} autoFocus={eager} onChange={e => setName(e.target.value)} /></Field>
     <div className="row" style={{ gap: 16 }}><Field label="I wake up at"><TimeInput label="Wake time" value={wake} set={v => setWake(v ?? wake)} /></Field><Field label="I go to sleep at"><TimeInput label="Sleep time" value={sleep} set={v => setSleep(v ?? sleep)} /></Field></div>
     <fieldset className="starters"><legend className="small soft">Most days look like</legend>{STARTERS.map(k => <label key={k} data-on={starter === k || undefined}><input type="radio" name="starter" className="vh" checked={starter === k} onChange={() => setStarter(k)} /><strong>{STARTER_INFO[k].title}</strong><span className="small soft">{STARTER_INFO[k].about}</span></label>)}</fieldset>
     <Toggle label="I train, or want to start" hint="Adds four gym sessions a week that you can edit" on={gym} set={setGym} />
@@ -55,7 +55,7 @@ export const Onboarding = () => {
     <h1>{theme === 'larpers' ? 'Who keeps you honest?' : 'Who keeps you company?'}</h1>
     <p className="soft">They float on your screen while you work, hold your plan and tell you when to stop.</p>
     <div className="cast">{CHARACTERS.filter(c => c.world === theme && c.id !== 'custom').map(c => <button key={c.id} type="button" aria-pressed={mascot === c.id} onClick={() => setMascot(c.id)}><Mascot id={c.id} size={96} follow /><strong>{c.name}</strong><span className="small soft">{c.about}</span></button>)}</div>
-    {theme === 'larpers' && <p className="small soft">Want someone else? After this you can turn any photo into a living pixel face, on your own computer.</p>}
+    {theme === 'larpers' && <p className="small soft">Want someone else? After this you can turn any photo into a living pixel face, on your own device.</p>}
     <div className="row between" style={{ marginTop: 12 }}><Btn k="bare" onClick={() => setStep(1)}>Back</Btn><div className="row"><Btn k="lg" onClick={() => void finish(false)}>Just the planner</Btn><Btn k="hot lg" onClick={() => void finish(true)}>Bring them to my screen</Btn></div></div>
   </div>}</div>
 }

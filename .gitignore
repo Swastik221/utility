@@ -9,3 +9,8 @@ coverage/
 *.log
 .DS_Store
 .env*
+android-dist/
+android/app/src/main/assets/
+android/app/capacitor.build.gradle
+android/capacitor.settings.gradle
+android/app/build/

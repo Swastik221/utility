@@ -24,10 +24,17 @@
     "pack:mac": "npm run build && electron-builder --mac --publish never --config electron-builder.config.mjs",
     "pack:win": "npm run build && electron-builder --win --publish never --config electron-builder.config.mjs",
     "release": "node scripts/publish.mjs",
-    "notices": "node scripts/notices.mjs"
+    "notices": "node scripts/notices.mjs",
+    "android": "vite build --config vite.android.ts && cap sync android",
+    "android:pages": "playwright test --config playwright.android.ts",
+    "android:icons": "node scripts/android-icons.mts",
+    "android:release": "node scripts/android-release.mjs"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/cli": "^9.2.1",
+    "@capacitor/core": "^9.2.1",
     "@electron/fuses": "^2.1.3",
     "@fontsource-variable/inter": "^6.0.2",
     "@fontsource-variable/recursive": "^6.0.2",

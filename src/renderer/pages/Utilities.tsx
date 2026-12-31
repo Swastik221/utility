@@ -3,10 +3,11 @@ import { calculate } from '@shared/calc'
 import { activeTask, focusLeft } from '@shared/schedule'
 import type { Note, Shot } from '@shared/schema'
 import { addDays, dayKey, shortDate, weekday } from '@shared/time'
-import { act, command, uid, useDraft, useNow, useState$ } from '../ui/bridge'
+import { act, command, uid, useDraft, useNow, useState$, eager } from '../ui/bridge'
 import { Btn, Field, Head, Icon, Modal, NumInput, Seg, Tags, Toggle } from '../ui/kit'
 import { Adjust, LengthPicker } from '../ui/Timer'
 import { mmss } from './Today'
+import { media } from '../ui/media'
 
 const when = (t: number) => { const d = new Date(t), k = dayKey(d); return k === dayKey(Date.now()) ? d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : shortDate(k) }
 
@@ -15,9 +16,9 @@ const ShotSheet = ({ x, close }: { x: Shot; close: () => void }) => {
   const [name, setName] = useDraft(x.name, v => { if (v.trim()) void act({ type: 'shot.patch', id: x.id, patch: { name: v.trim() } }) })
   const [note, setNote] = useDraft(x.note, v => void act({ type: 'shot.patch', id: x.id, patch: { note: v } }))
   const [sure, setSure] = useState(false)
-  return <Modal wide title="Screenshot" close={close}><div className="col">
-    <img className="bigshot" src={`/media/shots/${x.file}`} alt={x.name} />
-    <div className="row wrap"><Btn k="hot" icon="copy" onClick={() => void command({ type: 'shot.copy', id: x.id })}>Copy</Btn><Btn icon="save" onClick={() => void command({ type: 'shot.export', id: x.id })}>Save as</Btn><Btn icon="pin" aria-pressed={x.pinned} onClick={() => void act({ type: 'shot.patch', id: x.id, patch: { pinned: !x.pinned } })}>Pin</Btn><span className="grow" />{sure ? <><span className="small">Delete for good?</span><Btn k="danger" onClick={() => { void act({ type: 'shot.remove', id: x.id }, 'Deleted.'); close() }}>Delete</Btn><Btn onClick={() => setSure(false)}>Keep</Btn></> : <Btn k="danger bare" icon="trash" onClick={() => setSure(true)}>Delete</Btn>}</div>
+  return <Modal wide title={s.platform === 'android' ? 'Picture' : 'Screenshot'} close={close}><div className="col">
+    <img className="bigshot" src={media('shots', x.file)} alt={x.name} />
+    <div className="row wrap">{s.platform !== 'android' && <Btn k="hot" icon="copy" onClick={() => void command({ type: 'shot.copy', id: x.id })}>Copy</Btn>}<Btn icon="save" onClick={() => void command({ type: 'shot.export', id: x.id })}>Save as</Btn><Btn icon="pin" aria-pressed={x.pinned} onClick={() => void act({ type: 'shot.patch', id: x.id, patch: { pinned: !x.pinned } })}>Pin</Btn><span className="grow" />{sure ? <><span className="small">Delete for good?</span><Btn k="danger" onClick={() => { void act({ type: 'shot.remove', id: x.id }, 'Deleted.'); close() }}>Delete</Btn><Btn onClick={() => setSure(false)}>Keep</Btn></> : <Btn k="danger bare" icon="trash" onClick={() => setSure(true)}>Delete</Btn>}</div>
     <Field label="Name"><input maxLength={120} value={name} onChange={e => setName(e.target.value)} /></Field>
     <Field label="Task"><select value={x.taskId ?? ''} onChange={e => void act({ type: 'shot.patch', id: x.id, patch: { taskId: e.target.value || null } })}><option value="">Not attached</option>{s.tasks.filter(t => !t.doneAt || t.id === x.taskId).slice(0, 200).map(t => <option key={t.id} value={t.id}>{t.title}</option>)}</select></Field>
     <Field label="Note"><textarea rows={2} maxLength={2000} value={note} onChange={e => setNote(e.target.value)} /></Field><Tags value={x.tags} set={tags => void act({ type: 'shot.patch', id: x.id, patch: { tags } })} />
@@ -29,9 +30,9 @@ const Shots = () => {
   const [q, setQ] = useState(''), [open, setOpen] = useState<string | null>(null)
   const f = q.trim().toLowerCase(), x = s.shots.find(y => y.id === open)
   const list = s.shots.filter(y => !f || `${y.name} ${y.note} ${y.tags.join(' ')} ${s.tasks.find(t => t.id === y.taskId)?.title ?? ''}`.toLowerCase().includes(f)).sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.createdAt - a.createdAt)
-  const key = s.settings.shortcuts.screenshot
-  return <><div className="row wrap"><Btn k="hot" icon="camera" onClick={() => void command({ type: 'capture', mode: 'area' })}>Part of the screen</Btn><Btn onClick={() => void command({ type: 'capture', mode: 'window' })}>A window</Btn><Btn onClick={() => void command({ type: 'capture', mode: 'screen' })}>Whole screen</Btn>{s.platform === 'mac' && <Btn k="bare sm" onClick={() => void command({ type: 'screen.permission' })}>Screen permission</Btn>}<span className="grow" />{s.shots.length > 0 && <input type="search" aria-label="Search screenshots" placeholder="Search names, tags, tasks" style={{ width: 230 }} value={q} onChange={e => setQ(e.target.value)} />}</div>
-    {list.length ? <div className="shots">{list.slice(0, 300).map(y => <button key={y.id} type="button" onClick={() => setOpen(y.id)}><img src={`/media/shots/${y.file}`} alt="" loading="lazy" /><span className="row"><span className="cut grow">{y.name}</span>{y.pinned && <Icon n="pin" size={13} />}<span className="small soft num">{when(y.createdAt)}</span></span></button>)}</div> : <p className="empty">{f ? 'Nothing matches.' : `Screenshots you take are copied, saved here and attached to the task you are on.${key ? ` Try it from any app with ${keyLabel(key, s.platform)}.` : ''}`}</p>}
+  const key = s.settings.shortcuts.screenshot, phone = s.platform === 'android'
+  return <><div className="row wrap">{phone ? <Btn k="hot" icon="plus" onClick={() => void command({ type: 'capture', mode: 'screen' })}>Add a picture</Btn> : <><Btn k="hot" icon="camera" onClick={() => void command({ type: 'capture', mode: 'area' })}>Part of the screen</Btn><Btn onClick={() => void command({ type: 'capture', mode: 'window' })}>A window</Btn><Btn onClick={() => void command({ type: 'capture', mode: 'screen' })}>Whole screen</Btn></>}{s.platform === 'mac' && <Btn k="bare sm" onClick={() => void command({ type: 'screen.permission' })}>Screen permission</Btn>}<span className="grow" />{s.shots.length > 0 && <input type="search" aria-label={phone ? 'Search pictures' : 'Search screenshots'} placeholder="Search names, tags, tasks" style={{ width: 230 }} value={q} onChange={e => setQ(e.target.value)} />}</div>
+    {list.length ? <div className="shots">{list.slice(0, 300).map(y => <button key={y.id} type="button" onClick={() => setOpen(y.id)}><img src={media('shots', y.file)} alt="" loading="lazy" /><span className="row"><span className="cut grow">{y.name}</span>{y.pinned && <Icon n="pin" size={13} />}<span className="small soft num">{when(y.createdAt)}</span></span></button>)}</div> : <p className="empty">{f ? 'Nothing matches.' : phone ? 'Take a screenshot anywhere, tap Share, and choose Stoic. It lands here, attached to the task you are on.' : `Screenshots you take are copied, saved here and attached to the task you are on.${key ? ` Try it from any app with ${keyLabel(key, s.platform)}.` : ''}`}</p>}
     {x && <ShotSheet key={x.id} x={x} close={() => setOpen(null)} />}</>
 }
 export const keyLabel = (k: string, platform: string) => k.split('+').map(p => (p === 'CommandOrControl' ? (platform === 'mac' ? '⌘' : 'Ctrl') : p === 'Shift' ? (platform === 'mac' ? '⇧' : 'Shift') : p === 'Alt' ? (platform === 'mac' ? '⌥' : 'Alt') : p)).join(platform === 'mac' ? ' ' : '+')
@@ -71,12 +72,13 @@ const Focus = () => {
 const Calc = () => {
   const [t, set] = useState(''), [past, setPast] = useState<Array<{ q: string; r: string }>>([])
   const r = calculate(t), out = r === null ? null : r.toLocaleString('en-US', { maximumFractionDigits: 8 })
-  return <div className="col" style={{ maxWidth: 520 }}><form onSubmit={e => { e.preventDefault(); if (out) { setPast([{ q: t, r: out }, ...past].slice(0, 30)); void command({ type: 'text.copy', text: String(r) }) } }}><input className="bigin" aria-label="Calculate" autoFocus maxLength={200} placeholder="18% of 2,400, or 5 ft to cm" value={t} onChange={e => set(e.target.value)} /></form>
+  return <div className="col" style={{ maxWidth: 520 }}><form onSubmit={e => { e.preventDefault(); if (out) { setPast([{ q: t, r: out }, ...past].slice(0, 30)); void command({ type: 'text.copy', text: String(r) }) } }}><input className="bigin" aria-label="Calculate" autoFocus={eager} maxLength={200} placeholder="18% of 2,400, or 5 ft to cm" value={t} onChange={e => set(e.target.value)} /></form>
     <p className="huge num sel" aria-live="polite">{out ?? (t.trim() ? '…' : '0')}</p><p className="small soft">Press Enter to copy the result.</p>
     <ul className="lines">{past.map((p, i) => <li key={i}><button type="button" className="clipt" onClick={() => set(p.q)}>{p.q}</button><strong className="num">{p.r}</strong></li>)}</ul></div>
 }
-type Tab = 'shots' | 'notes' | 'focus' | 'clips' | 'calc'
-export const Utilities = () => {
-  const [tab, set] = useState<Tab>('shots')
-  return <div className="page"><Head title="Utilities"><Seg label="Tool" value={tab} set={set} options={[['shots', 'Screenshots'], ['notes', 'Notes'], ['focus', 'Focus'], ['clips', 'Clipboard'], ['calc', 'Calculator']]} /></Head>{{ shots: <Shots />, notes: <Notes />, focus: <Focus />, clips: <Clips />, calc: <Calc /> }[tab]}</div>
+export type Tab = 'shots' | 'notes' | 'focus' | 'clips' | 'calc'
+export const Utilities = ({ first }: { go?: unknown; first?: Tab }) => {
+  const phone = useState$().platform === 'android'
+  const [tab, set] = useState<Tab>(first ?? (phone ? 'focus' : 'shots'))
+  return <div className="page"><Head title="Utilities"><Seg label="Tool" value={tab} set={set} options={phone ? [['focus', 'Focus'], ['notes', 'Notes'], ['shots', 'Pictures'], ['calc', 'Calculator']] : [['shots', 'Screenshots'], ['notes', 'Notes'], ['focus', 'Focus'], ['clips', 'Clipboard'], ['calc', 'Calculator']]} /></Head>{{ shots: <Shots />, notes: <Notes />, focus: <Focus />, clips: <Clips />, calc: <Calc /> }[tab]}</div>
 }

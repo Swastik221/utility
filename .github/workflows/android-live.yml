@@ -1,0 +1,28 @@
+name: Check the live Android download
+# Downloads the app from the landing page like a visitor, and installs it on a new phone and on one that is too old to run it yet.
+on:
+  workflow_dispatch:
+permissions: { contents: read }
+jobs:
+  visitor:
+    strategy: { fail-fast: false, matrix: { include: [{ api: 34, expect: draws }, { api: 29, expect: explains }] } }
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { persist-credentials: false }
+      - run: |
+          curl -fsSL -o Stoic-android.apk https://stoic-planner.vercel.app/android
+          curl -fsSL https://github.com/Swastik221/stoic-releases/releases/latest/download/SHA256SUMS.txt | grep Stoic-android.apk | sha256sum -c -
+          $ANDROID_HOME/build-tools/$(ls $ANDROID_HOME/build-tools | tail -1)/apksigner verify --print-certs Stoic-android.apk
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules && sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash scripts/android-live.sh ${{ matrix.expect }}
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with: { name: "live-${{ matrix.api }}", path: live.png, retention-days: 3 }

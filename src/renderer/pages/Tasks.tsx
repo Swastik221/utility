@@ -3,9 +3,10 @@ import { parseTask } from '@shared/assistant'
 import { inOrder, leftovers } from '@shared/schedule'
 import type { Task } from '@shared/schema'
 import { addDays, clock, dayKey, duration, shortDate } from '@shared/time'
-import { act, bridge, command, uid, useDraft, useNow, useState$ } from '../ui/bridge'
+import { act, bridge, command, uid, useDraft, useNow, useState$, eager } from '../ui/bridge'
 import { burst } from '../ui/burst'
 import { Btn, Field, Head, Icon, Modal, NumInput, Seg, TimeInput, Toggle } from '../ui/kit'
+import { media } from '../ui/media'
 
 export const dayName = (day: string | null, today: string): string => (day === null ? 'Someday' : day === today ? 'Today' : day === addDays(today, 1) ? 'Tomorrow' : day === addDays(today, -1) ? 'Yesterday' : shortDate(day))
 
@@ -33,7 +34,7 @@ const Sheet = ({ t, close }: { t: Task; close: () => void }) => {
       <form onSubmit={e => { e.preventDefault(); if (item.trim() && t.checklist.length < 100) put({ checklist: [...t.checklist, { id: uid(), text: item.trim().slice(0, 200), done: false }] }); setItem('') }}><input aria-label="Add to checklist" placeholder="Add a step" maxLength={200} value={item} onChange={e => setItem(e.target.value)} /></form></div>
     <Field label="Notes"><textarea rows={4} maxLength={20_000} value={notes} onChange={e => setNotes(e.target.value)} /></Field>
     {links.map(l => <div key={l} className="row small"><Icon n="link" size={14} /><span className="cut grow sel">{l}</span><Btn k="sm" onClick={() => void command({ type: 'text.copy', text: l })}>Copy</Btn></div>)}
-    {shots.length > 0 && <div className="strip">{shots.map(x => <img key={x.id} src={`/media/shots/${x.file}`} alt={x.name} loading="lazy" />)}</div>}
+    {shots.length > 0 && <div className="strip">{shots.map(x => <img key={x.id} src={media('shots', x.file)} alt={x.name} loading="lazy" />)}</div>}
     <div className="row between"><Btn k="danger bare" icon="trash" onClick={() => { void act({ type: 'task.remove', id: t.id }, 'Task removed.'); close() }}>Remove</Btn><Btn onClick={close}>Close</Btn></div>
   </div></Modal>
 }
@@ -57,7 +58,7 @@ export const Tasks = () => {
     {!t.doneAt && (t.day === today ? <Btn k="bare sm" onClick={() => void act({ type: 'task.patch', id: t.id, patch: { day: addDays(today, 1) } }, 'Moved to tomorrow.')}>Tomorrow</Btn> : <Btn k="bare sm" onClick={() => void act({ type: 'task.patch', id: t.id, patch: { day: today } }, 'Moved to today.')}>Today</Btn>)}</li>
   return <div className="page">
     <Head title="Tasks"><Seg label="Show" value={view} set={setView} options={[['today', 'Today'], ['next', 'Coming up'], ['someday', 'Someday'], ['done', 'Done']]} /></Head>
-    <form className="askbar" onSubmit={e => { e.preventDefault(); void add() }}><Icon n="plus" /><input aria-label="Add a task" maxLength={300} autoFocus placeholder="Read chapter 3 tomorrow at 4 for 45 min" value={text} onChange={e => setText(e.target.value)} />{p && <Btn k="hot sm" type="submit">Add</Btn>}</form>
+    <form className="askbar" onSubmit={e => { e.preventDefault(); void add() }}><Icon n="plus" /><input aria-label="Add a task" maxLength={300} autoFocus={eager} placeholder="Read chapter 3 tomorrow at 4 for 45 min" value={text} onChange={e => setText(e.target.value)} />{p && <Btn k="hot sm" type="submit">Add</Btn>}</form>
     {p && <p className="row wrap small" aria-live="polite"><span className="soft">Adds</span><strong>{p.title || 'a task'}</strong><span className="tag">{dayName(p.day ?? (view === 'someday' ? null : view === 'next' ? addDays(today, 1) : today), today)}{p.start !== null ? ` at ${clock(p.start, h)}` : ''}</span><span className="tag">{duration(p.minutes ?? 30)}</span>{p.repeat && p.repeat !== 'none' && <span className="tag">{p.repeat}</span>}{p.priority && <span className="tag">{p.priority}</span>}</p>}
     {view === 'today' && old.length > 0 && <section><div className="row between"><h2>Left from before</h2><Btn k="sm" onClick={() => void act({ type: 'day.carry', ids: null }, 'Moved to today.')}>Bring all to today</Btn></div><ul className="tasks">{old.map(t => <Row key={t.id} t={t} />)}</ul></section>}
     <ul className="tasks roomy">{list.map(t => <Row key={t.id} t={t} />)}</ul>

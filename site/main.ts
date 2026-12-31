@@ -139,5 +139,9 @@ new ResizeObserver(plates).observe($('w1').parentElement!)
 $('cup').innerHTML = ['...a..b....', '..a..b.....', '...a..b....', '...........', '.########..', '.##########', '.########.#', '.########.#', '.##########', '..######...', '...........', '##########.'].flatMap((r, y) => [...r].map((c, x) => (c === '.' ? '' : `<rect x="${x}" y="${y}" width="1.02" height="1.02"${c === '#' ? '' : ` class="s ${c}"`}/>`))).join('')
 addEventListener('pointermove', e => { eye.x = e.clientX; eye.y = e.clientY }, { passive: true })
 addEventListener('scroll', () => { if (friend) $('friend').classList.toggle('on', scrollY > innerHeight * 0.6) }, { passive: true })
-if (/Win/.test(navigator.platform)) { const m = document.querySelector('[data-dl=mac]')!, w = document.querySelector('[data-dl=win]')!; m.classList.remove('hot'); w.classList.add('hot'); w.after(m) }
+// The button for the visitor's own device comes first
+const mine = /Android/i.test(navigator.userAgent) ? 'android' : /Win/.test(navigator.platform) ? 'win' : 'mac', first = document.querySelector(`[data-dl=${mine}]`)!
+for (const b of document.querySelectorAll('[data-dl]')) b.classList.toggle('hot', b === first)
+first.parentElement!.prepend(first)
+if (mine === 'android') document.querySelector('#download .cards')!.prepend($('android'))
 follow('ronin'); requestAnimationFrame(frame)

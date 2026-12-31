@@ -18,6 +18,7 @@ npm run dev
 | `src/shared` | All rules: schedule, reminders, typed requests, workouts. Pure functions, fully tested |
 | `src/main` | Windows, storage, encryption, screenshots, calendar |
 | `src/renderer` | Pages, both worlds, and the art, which is drawn entirely in code |
+| `src/android`, `android` | The Android app: the same pages and rules, plus the floating mascot, reminders and storage in Java |
 | `site` | The landing page, using the same art and rules |
 
 ## Release
@@ -28,6 +29,10 @@ npm run dev
 4. To update the landing page, run `npm run site`, then `npx vercel link site-dist --project stoic-planner` and `npx vercel deploy site-dist --prod`. The page lives at https://stoic-planner.vercel.app.
 
 While this repository is private, build minutes are limited, and Mac minutes cost ten times as much. That is why the workflow only starts when asked.
+
+## Android
+
+`npm run android` builds the pages into the Android project, and `npm run android:pages` tests them at phone and tablet size. The "Android" workflow builds the app and uses it on three emulators. Then `npm run android:release <run id>` signs it with the key in `~/stoic-signing` and adds it to this version's release. Keep a private copy of that folder: without it, people who have the app cannot update.
 
 ## Signing
 

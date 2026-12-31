@@ -24,6 +24,6 @@ export const CHARACTERS: Character[] = [
   { id: 'cat', name: 'Cat', world: 'nerds', line: 'I was here first.', about: 'Rude, secretly loyal', idle: ['That tab has been open since Monday.', 'I am not worried about you. Drink water.', 'Fine. You may pet me.'] },
   { id: 'bunny', name: 'Bunny', world: 'nerds', line: 'Ready when you are!', about: 'Eager, a little nervous', idle: ['Psst. You have got this.', 'I saved your spot!', 'Shall we do the small one first?'] },
   { id: 'hamster', name: 'Hamster', world: 'nerds', line: 'Go go go!', about: 'Hyper and cheerful', idle: ['Snack, then task?', 'I ran four miles while you read that.', 'So close to done!'] },
-  { id: 'custom', name: 'My hero', world: 'larpers', line: 'Your hero, your rules.', about: 'Any photo you choose, turned into a living pixel face on your own computer', idle: ['Back to it.', 'Eyes on the work.', 'You said you would.'] }
+  { id: 'custom', name: 'My hero', world: 'larpers', line: 'Your hero, your rules.', about: 'Any photo you choose, turned into a living pixel face on your own device', idle: ['Back to it.', 'Eyes on the work.', 'You said you would.'] }
 ]
 export const character = (id: MascotId): Character => CHARACTERS.find(c => c.id === id) ?? CHARACTERS[0]!
