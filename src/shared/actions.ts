@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import {
   Block, Exercise, JournalEntry, MUSCLES, Note, Quote, RoutineBlock, Session, Settings, Shot, Task, Workout,
-  type AppState, type Clip
+  type AppState, type Clip, type Persisted
 } from './schema'
 import { STARTERS, starterRoutine } from './starters'
 import { activeTask, blocksFor, forecast, leftovers, reflow, tasksFor } from './schedule'
@@ -62,7 +62,7 @@ export { Exercise, MUSCLES }
 /** Actions worth an Undo button. */
 export const UNDOABLE = new Set<Action['type']>(['routine.remove', 'block.remove', 'day.reset', 'day.replan', 'day.carry', 'task.remove', 'task.done', 'workout.remove', 'session.remove', 'note.remove', 'quote.remove', 'journal.remove'])
 
-export type Core = Omit<AppState, 'meetings' | 'calendar' | 'journalLocked'> & Pick<AppState, 'meetings'>
+export type Core = Persisted & Pick<AppState, 'journal' | 'clips' | 'meetings'>
 
 const upsert = <T extends { id: string }>(list: T[], item: T): T[] =>
   list.some(x => x.id === item.id) ? list.map(x => (x.id === item.id ? item : x)) : [item, ...list]

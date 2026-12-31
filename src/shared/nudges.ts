@@ -1,5 +1,5 @@
 import type { Action } from './actions'
-import type { AppState } from './schema'
+import type { AppState, Persisted } from './schema'
 import { activeTask, blocksFor, forecast, inMeeting, leftovers, meetingsFor, overrun, spent, tasksFor, workoutFor } from './schedule'
 import { clock, dayKey, duration, minutesOf } from './time'
 import { pick } from './voice'
@@ -21,7 +21,7 @@ const GAP = 30 * 60_000
  * Picks at most one thing worth saying. Time-critical messages come first; everything softer
  * shares one 30 minute allowance, so the companion can never turn into a stream of alerts.
  */
-export const nextNudge = (s: Omit<AppState, 'journalLocked' | 'calendar'>, now: number, idleSeconds: number): Nudge | null => {
+export const nextNudge = (s: Persisted & Pick<AppState, 'meetings'>, now: number, idleSeconds: number): Nudge | null => {
   const { settings: set, care } = s
   if (!set.onboarded || set.quiet || idleSeconds > AWAY_SECONDS) return null
   const v = set.theme
@@ -110,7 +110,7 @@ export const nextNudge = (s: Omit<AppState, 'journalLocked' | 'calendar'>, now: 
 }
 
 /** Shown the moment a timer runs out. */
-export const focusEnded = (s: Omit<AppState, 'journalLocked' | 'calendar'>): Nudge | null => {
+export const focusEnded = (s: Persisted & Pick<AppState, 'meetings'>): Nudge | null => {
   const f = s.focus
   if (!f) return null
   const v = s.settings.theme

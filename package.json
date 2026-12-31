@@ -24,7 +24,7 @@
     "check": "npm run typecheck && npm test && npm run build && npm run e2e",
     "site": "vite build --config site/vite.config.ts",
     "site:dev": "vite --config site/vite.config.ts",
-    "icons": "electron-vite build && electron scripts/render-icons.mjs",
+    "icons": "node scripts/render-icons.mts",
     "pack:mac": "npm run build && electron-builder --mac --publish never",
     "pack:win": "npm run build && electron-builder --win --publish never"
   },

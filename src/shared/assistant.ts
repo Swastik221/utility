@@ -1,12 +1,12 @@
 import type { Action } from './actions'
 import { calculate } from './calc'
-import type { AppState, Task } from './schema'
+import type { AppState, Persisted, Task } from './schema'
 import { activeTask, forecast, inOrder, meetingsFor, nextItem, overrun, remaining, tasksFor, timeline, workoutFor } from './schedule'
 import { addDays, clock, dayKey, duration, minutesOf, weekday, type DayKey } from './time'
 import { pick } from './voice'
 
 export interface Reply { text: string; actions: Action[] }
-type View = Omit<AppState, 'journalLocked' | 'calendar'>
+type View = Persisted & Pick<AppState, 'meetings'>
 
 const DAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday']
 const list = (names: string[]): string => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`)

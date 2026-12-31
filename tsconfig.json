@@ -5,7 +5,7 @@
     "strict": true, "noUnusedLocals": true, "noUnusedParameters": true,
     "noFallthroughCasesInSwitch": true, "noUncheckedIndexedAccess": true,
     "skipLibCheck": true, "noEmit": true, "resolveJsonModule": true,
-    "isolatedModules": true, "types": ["node", "vite/client"],
+    "isolatedModules": true, "allowImportingTsExtensions": true, "types": ["node", "vite/client"],
     "paths": { "@shared/*": ["./src/shared/*"] }
   },
   "include": ["src", "tests", "site", "scripts", "*.ts"]

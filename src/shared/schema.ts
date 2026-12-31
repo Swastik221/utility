@@ -70,7 +70,7 @@ export const Settings = z.object({
   name: text(60), theme: z.enum(['larpers', 'nerds']), onboarded: z.boolean(),
   mascot: z.enum(MASCOTS), mascotOut: z.boolean(), wander: z.boolean(), mascotSize: z.enum(['small', 'medium', 'large']),
   customFace: z.string().regex(/^[a-z0-9-]{1,64}\.png$/).nullable(), customFaceName: text(40),
-  quiet: z.boolean(), strictness: z.enum(['gentle', 'normal', 'strict']),
+  quiet: z.boolean(), hideFromCapture: z.boolean(), strictness: z.enum(['gentle', 'normal', 'strict']),
   remind: z.object({ water: z.boolean(), breaks: z.boolean(), checkins: z.boolean(), blocks: z.boolean(), meetings: z.boolean(), evening: z.boolean(), bedtime: z.boolean() }),
   waterEvery: z.number().int().min(20).max(240), breakEvery: z.number().int().min(25).max(240),
   cover: z.enum(['generated', 'custom', 'off']), coverSeed: z.number().int().min(0).max(1_000_000), coverPinned: z.boolean(),
@@ -96,7 +96,9 @@ export const Persisted = z.object({
   focus: Focus.nullable(), focusLog: z.array(FocusLog).max(20_000), care: Care
 })
 /** Kept in separately encrypted files, never in the main one. */
-export const Secrets = z.object({ version: z.literal(1), journal: z.array(JournalEntry).max(20_000), clips: z.array(Clip).max(500), calendarUrl: z.string().max(2000) })
+export const Secrets = z.object({ version: z.literal(1), journal: z.array(JournalEntry).max(20_000), clips: z.array(Clip).max(500), calendarUrl: z.string().max(2000),
+  passcode: z.object({ salt: z.string().max(100), hash: z.string().max(200) }).nullable()
+})
 
 export type Block = z.infer<typeof Block>
 export type RoutineBlock = z.infer<typeof RoutineBlock>
@@ -128,11 +130,16 @@ export interface AppState extends Persisted {
   meetings: Meeting[]
   calendar: CalendarStatus
   journalLocked: boolean
+  hasPasscode: boolean
+  canTouchId: boolean
+  platform: 'mac' | 'windows' | 'other'
+  appVersion: string
+  shortcutErrors: string[]
 }
 
 export const defaultSettings = (): Settings => ({
   name: '', theme: 'larpers', onboarded: false, mascot: 'ronin', mascotOut: false, wander: true, mascotSize: 'medium',
-  customFace: null, customFaceName: 'My hero', quiet: false, strictness: 'normal',
+  customFace: null, customFaceName: 'My hero', quiet: false, hideFromCapture: true, strictness: 'normal',
   remind: { water: true, breaks: true, checkins: true, blocks: true, meetings: true, evening: true, bedtime: true },
   waterEvery: 60, breakEvery: 90, cover: 'generated', coverSeed: 3, coverPinned: false, coverFile: null,
   quotes: true, motion: 'system', units: 'kg', hour12: true, clipboard: { enabled: false, keepDays: 7 },
@@ -144,4 +151,4 @@ export const emptyState = (now: number): Persisted => ({
   version: 1, settings: defaultSettings(), routine: [], days: {}, tasks: [], workouts: [], sessions: [], notes: [], shots: [],
   quotes: [], focus: null, focusLog: [], care: { lastBreak: now, lastWater: now, lastNudge: 0, snoozed: {}, seen: [] }
 })
-export const emptySecrets = (): Secrets => ({ version: 1, journal: [], clips: [], calendarUrl: '' })
+export const emptySecrets = (): Secrets => ({ version: 1, journal: [], clips: [], calendarUrl: '', passcode: null })
