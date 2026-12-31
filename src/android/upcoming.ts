@@ -2,7 +2,7 @@ import type { Core } from '@shared/actions'
 import { reduce } from '@shared/actions'
 import { focusEnded, nextNudge, type Nudge } from '@shared/nudges'
 import { activeTask, blocksFor, focusLeft, meetingsFor } from '@shared/schedule'
-import { addDays, atMinute, dayKey } from '@shared/time'
+import { addDays, atMinute, dayKey, minutesOf } from '@shared/time'
 
 /**
  * A phone puts apps to sleep, so nobody is home to decide when to speak. This plays the coming hours
@@ -13,6 +13,11 @@ export interface Due { at: number; nudge: Nudge; about: string | null }
 const inside = (s: Core, now: number, kinds: readonly string[]): boolean => {
   const today = dayKey(now)
   return [addDays(today, -1), today].some(d => blocksFor(s, d).some(b => { const from = atMinute(d, b.start); return kinds.includes(b.kind) && now >= from && now < from + b.length * 60_000 }))
+}
+/** Night lasts from the evening's sleep block until the first thing on the next morning's timetable. */
+const night = (s: Core, now: number): boolean => {
+  const m = minutesOf(now), l = blocksFor(s, dayKey(now)), up = l.find(b => b.kind !== 'sleep')?.start ?? 420
+  return m < up || inside(s, now, ['sleep']) || l.some(b => b.kind === 'sleep' && b.start > 720 && m >= b.start)
 }
 const STEP = 5 * 60_000
 
@@ -43,7 +48,7 @@ export const upcoming = (core: Core, now: number, hours = 48, limit = 60): Due[]
       s = reduce(s, { type: 'focus.stop' }, t, () => 'x')
       continue
     }
-    const set = s.settings, asleep = inside(s, t, ['sleep'])
+    const set = s.settings, asleep = night(s, t)
     // Nobody is woken for a glass of water, and nobody on a sofa is told to stand up from a desk
     const calm = { ...set.remind, water: set.remind.water && !asleep, breaks: set.remind.breaks && (activeTask(s) !== null || inside(s, t, ['work', 'study'])), checkins: set.remind.checkins && !asleep }
     const n = nextNudge({ ...s, settings: { ...set, remind: calm } }, t, 0)

@@ -30,16 +30,19 @@ jobs:
       - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with: { distribution: temurin, java-version: 21, cache: gradle }
       - run: npm ci && npm run android
-      - run: ./gradlew assembleDebug assembleRelease lintDebug --console=plain
+      - run: ./gradlew assembleDebug assembleRelease --console=plain
         working-directory: android
       - run: ls -la android/app/build/outputs/apk/*/
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with: { name: apk, path: android/app/build/outputs/apk/*/*.apk, retention-days: 14 }
+      - run: ./gradlew :app:lintDebug --console=plain
+        working-directory: android
       - if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with: { name: lint, path: android/app/build/reports/lint-results-debug.txt, if-no-files-found: ignore, retention-days: 7 }
+        with: { name: lint, path: android/app/build/reports/lint-results-debug.*, if-no-files-found: ignore, retention-days: 7 }
   device:
     needs: app
+    if: ${{ !cancelled() }}
     strategy: { fail-fast: false, matrix: { include: [{ name: phone-14, api: 34, profile: pixel_6 }, { name: phone-16, api: 36, profile: pixel_7 }, { name: tablet-15, api: 35, profile: pixel_tablet }] } }
     runs-on: ubuntu-latest
     timeout-minutes: 25

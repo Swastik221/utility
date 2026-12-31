@@ -22,8 +22,10 @@ export const drawPoses = async (id: MascotId, photo: string | null): Promise<Rec
   const out: Record<string, string> = {}, W = 288, H = 324
   if (id in CRITTERS) {
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), group = document.createElementNS('http://www.w3.org/2000/svg', 'g')
-    svg.setAttribute('viewBox', '-60 -122 120 135'); svg.setAttribute('width', String(W)); svg.setAttribute('height', String(H)); svg.style.cssText = 'position:fixed;left:-999px;top:0'
-    group.innerHTML = CRITTERS[id as CritterId]; svg.append(group); document.body.append(svg)
+    svg.setAttribute('viewBox', '-60 -122 120 135'); svg.setAttribute('width', String(W)); svg.setAttribute('height', String(H)); 
+    // Off the page in a box of its own, because a style on the drawing itself would travel into the picture
+    const box = document.createElement('div'); box.style.cssText = 'position:fixed;left:-999px;top:0'; box.setAttribute('aria-hidden', 'true')
+    group.innerHTML = CRITTERS[id as CritterId]; svg.append(group); box.append(svg); document.body.append(box)
     try {
       for (const [name, p] of Object.entries(POSES)) {
         const q = p as Partial<Record<string, number | boolean>>
@@ -31,7 +33,7 @@ export const drawPoses = async (id: MascotId, photo: string | null): Promise<Rec
         const img = await load(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(new XMLSerializer().serializeToString(svg))}`)
         const c = document.createElement('canvas'); c.width = W; c.height = H; c.getContext('2d')!.drawImage(img, 0, 0, W, H); out[name] = png(c)
       }
-    } finally { svg.remove() }
+    } finally { box.remove() }
     return out
   }
   const gray = id === 'custom' && photo ? await grayOf(photo) : null, small = document.createElement('canvas'); small.width = FW; small.height = FH

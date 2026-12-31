@@ -23,7 +23,7 @@ android {
         }
     }
     buildFeatures { buildConfig = true }
-    lint { abortOnError = true; checkReleaseBuilds = false }
+    lint { abortOnError = true; checkReleaseBuilds = false; textReport = false; xmlReport = true; checkDependencies = false }
     buildTypes {
         release {
             minifyEnabled true

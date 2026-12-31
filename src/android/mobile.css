@@ -40,7 +40,7 @@ dialog { max-width: none !important; width: 100% !important; max-height: calc(10
 /* Planner */
 .plan { display: flex; flex-direction: column; gap: 12px; min-height: 0; flex: 1; } .plan > .sheet { flex: 1; min-height: 0; } .plan > aside { flex: none; max-height: 30%; overflow: auto; padding-bottom: 12px; gap: 8px; } .plan > aside:empty { display: none; }
 .ev { touch-action: pan-y; user-select: none; -webkit-user-select: none; } .ev[data-drag] { z-index: 5; box-shadow: var(--lift); } .size { height: 14px; }
-.page.tall .head p { display: none; } .page.tall { gap: 12px; } .page.tall .head > .row > .b.hot { order: 1; margin-left: auto; } .page.tall .head > .row > .b:not(.hot) { order: 2; } .page.tall .head > .row > .b:not(.hot, .icon) { flex: 1; } .page.tall .head > .row > .seg ~ .seg { order: 2; width: 100%; } .page.tall .head > .row > .seg ~ .seg .b { padding-inline: 4px; }
+.page.tall .head p { display: none; } .page.tall { gap: 12px; } .page.tall .head > .row > .seg:first-child { flex: 1 0 calc(100% - 112px); } .page.tall .head > .row > .b.hot { order: 1; margin-left: auto; } .page.tall .head > .row > .b:not(.hot) { order: 2; } .page.tall .head > .row > .b:not(.hot, .icon) { flex: 1; } .page.tall .head > .row > .seg ~ .seg { order: 2; width: 100%; } .page.tall .head > .row > .seg ~ .seg .b { padding-inline: 4px; }
 .plan:has(.jr) { display: block; overflow: auto; margin-inline: -16px; padding-inline: 16px; } .plan:has(.jr) > .jr { overflow: visible; } .plan:has(.jr) > aside { max-height: none; overflow: visible; } .jr .paper { min-height: 46vh; }
 
 /* Journal, mascot, workout */

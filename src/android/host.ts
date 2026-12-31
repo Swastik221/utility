@@ -149,7 +149,8 @@ export const createHost = async (device: Device): Promise<Host> => {
   let draining: Promise<void> | null = null
   const drain = (): Promise<void> => (draining ??= (async () => {
     try {
-      for (const h of (await device.happened()).sort((a, b) => a.at - b.at)) {
+      // Looks again until nothing is left, so something that arrives in the middle is never missed
+      for (let list = await device.happened(); list.length; list = await device.happened()) for (const h of list.sort((a, b) => a.at - b.at)) {
         const f = core.focus
         if (f && !f.pausedAt && (f.startedAt + f.pausedFor + f.minutes * 60_000 <= h.at || (h.type === 'shown' && h.key === `focus:${f.startedAt}`))) act({ type: 'focus.stop' }, h.at)
         if (h.type === 'shown' && h.key && !h.key.startsWith('focus:')) act({ type: 'care.seen', key: h.key, nudge: true }, h.at)
