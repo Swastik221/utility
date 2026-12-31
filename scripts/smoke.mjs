@@ -1,6 +1,6 @@
 // Starts the packaged app exactly as a customer would get it, drives it, and fails loudly if anything is wrong.
 import { chromium } from '@playwright/test'
-import { spawn } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
 import { existsSync, mkdtempSync, readdirSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -32,6 +32,16 @@ try {
   must((await p.evaluate(() => window.mascot.say('add buy milk for 10 minutes'))).text.includes('Added'), 'typed requests work')
   must((await p.evaluate(() => window.mascot.command({ type: 'journal.passcode', current: '', next: 'smoke-test' }))).ok, 'the encrypted journal opens')
   await p.screenshot({ path: process.env.SMOKE_SHOT ?? join(dir, 'smoke.png') })
+  if (process.env.DESK_SHOT) {
+    // A photo of the real desktop, to see that the mascot floats and its corners are see-through
+    await p.evaluate(() => window.mascot.act({ type: 'settings.patch', patch: { hideFromCapture: false, mascotSize: 'large' } }))
+    await p.waitForTimeout(800)
+    await (await page(b, 'mascot')).evaluate(() => window.mascot.command({ type: 'panel.toggle' })); await p.waitForTimeout(1500)
+    try {
+      if (mac) execFileSync('screencapture', ['-x', process.env.DESK_SHOT])
+      else execFileSync('powershell', ['-NoProfile', '-Command', `Add-Type -AssemblyName System.Windows.Forms,System.Drawing; $b=[System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $i=New-Object System.Drawing.Bitmap $b.Width,$b.Height; [System.Drawing.Graphics]::FromImage($i).CopyFromScreen(0,0,0,0,$i.Size); $i.Save('${process.env.DESK_SHOT}')`])
+    } catch (e) { console.log('no desktop photo:', e.message) }
+  }
   // Killed without warning, like a crash or a forced restart, as soon as the files are on disk
   for (let i = 0; i < 120 && !existsSync(join(dir, 'vault.bin')); i++) await p.waitForTimeout(250)
   await b.close(); await stop(child)
