@@ -2,7 +2,6 @@ name: Android
 # Starts only when asked, to save the build minutes a private repository gets.
 on:
   workflow_dispatch:
-  push: { branches: [android] }
 permissions: { contents: read }
 concurrency: { group: "android-${{ github.ref }}", cancel-in-progress: true }
 jobs:
