@@ -11,9 +11,9 @@
 }
 /* NERDS: a clear desk. Paper, hairlines, one calm violet. */
 :root, [data-theme='nerds'] {
-  color-scheme: light;
+  color-scheme: light; --display: var(--sans);
   --bg: #f7f7f4; --panel: #fff; --raise: #fff; --sunk: #efefeb; --line: #e3e3dd; --line2: #cfcfc7;
-  --ink: #1f2328; --soft: #5b6167; --faint: #6f757b; --hot: #5346c0; --hot2: #463aa8; --on-hot: #fff; --tint: #eeecfb; --good: #2d6e3e; --bad: #b3261e;
+  --ink: #1f2328; --soft: #5b6167; --faint: #666c72; --hot: #5346c0; --hot2: #463aa8; --on-hot: #fff; --tint: #eeecfb; --good: #2d6e3e; --bad: #b3261e;
   --work: #dcd8f7; --study: #d5e6f5; --meal: #f6e6c8; --workout: #f8d9cd; --break: #e4eedb; --personal: #ebe6dd; --journal: #f3dbe5; --sleep: #dfe2e6; --task: #fff; --meeting: #d3ece8;
   --r: 10px; --rs: 7px; --shadow: 0 1px 2px #0000000a, 0 6px 20px #0000000d; --lift: 0 10px 34px #0000002b;
 }

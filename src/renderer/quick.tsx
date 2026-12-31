@@ -11,7 +11,7 @@ const App = () => {
   const s = useApp()
   const [text, setText] = useState(''), [said, setSaid] = useState(''), [note, setNote] = useState(false), [at, setAt] = useState(0)
   const input = useRef<HTMLInputElement>(null), box = useRef<HTMLDivElement>(null)
-  useEffect(() => bridge.onPage(p => { setNote(p === 'utilities'); setText(''); setSaid(''); setAt(0); input.current?.focus() }), [])
+  useEffect(() => { void bridge.begin().then(b => { if (b.page === 'utilities') setNote(true) }); return bridge.onPage(p => { setNote(p === 'utilities'); setText(''); setSaid(''); setAt(0); input.current?.focus() }) }, [])
   useEffect(() => { if (box.current) void bridge.command({ type: 'quick.size', height: Math.ceil(box.current.getBoundingClientRect().height) + 20 }) })
   if (!s) return null
   const q = text.trim().toLowerCase()

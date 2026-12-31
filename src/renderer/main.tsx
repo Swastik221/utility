@@ -29,7 +29,7 @@ class Guard extends Component<{ children: ReactNode; page: string }, { bad: bool
 const App = () => {
   const s = useApp()
   const [page, setPage] = useState<Page>('today')
-  useEffect(() => bridge.onPage(setPage), [])
+  useEffect(() => { const off = bridge.onPage(setPage); void bridge.begin().then(b => { if (b.page) setPage(b.page) }); return off }, [])
   useEffect(() => {
     const k = (e: KeyboardEvent) => { const n = Number(e.key); if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && n >= 1 && n <= NAV.length) { e.preventDefault(); setPage(NAV[n - 1]![0]) } }
     addEventListener('keydown', k)
@@ -49,7 +49,7 @@ const App = () => {
         <Btn k={set.mascotOut ? 'sm' : 'sm hot'} onClick={() => void act({ type: 'settings.patch', patch: { mascotOut: !set.mascotOut } })}>{set.mascotOut ? 'Call back' : 'Send out'}</Btn>
       </div>
     </nav>
-    <main className="scroll" key={page}><Guard page={page}><View go={setPage} /></Guard></main>
+    <main className="scroll" key={page}>{s.notice && <div className="notice banner" role="alert"><span className="grow">{s.notice}</span><Btn k="sm" onClick={() => void bridge.command({ type: 'notice.close' })}>Okay</Btn></div>}<Guard page={page}><View go={setPage} /></Guard></main>
     <Toasts />
   </div>
 }

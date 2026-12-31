@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { CHARACTERS } from '@shared/voice'
 import { act, command, useState$ } from '../ui/bridge'
-import { Btn, Field, Head, Modal, Seg, Toggle } from '../ui/kit'
+import { Btn, Field, Head, Icon, Modal, Seg, Toggle } from '../ui/kit'
 import { Mascot } from '../ui/Mascot'
 
 const RATIO = 1.125
@@ -43,7 +43,7 @@ export const MascotPage = () => {
   return <div className="page">
     <Head title="Mascot" sub="They float over your other apps, hold your plan, and tell you when to rest."><Btn k="hot" onClick={() => put({ mascotOut: !set.mascotOut })}>{set.mascotOut ? 'Call back' : 'Send out'}</Btn></Head>
     <h2>Faces</h2><div className="cast">{group('larpers')}
-      <button type="button" aria-pressed={set.mascot === 'custom'} onClick={() => (face ? put({ mascot: 'custom' }) : chooseFace())}><Mascot id="custom" photo={face} size={92} follow /><strong>{face ? set.customFaceName : 'Your own hero'}</strong><span className="small soft">{face ? 'Made from your photo' : 'Turn any photo into a living pixel face'}</span></button></div>
+      <button type="button" aria-pressed={set.mascot === 'custom'} onClick={() => (face ? put({ mascot: 'custom' }) : chooseFace())}>{face ? <Mascot id="custom" photo={face} size={92} follow /> : <span className="slot"><Icon n="plus" size={26} /></span>}<strong>{face ? set.customFaceName : 'Your own hero'}</strong><span className="small soft">{face ? 'Made from your photo' : 'Turn any photo into a living pixel face'}</span></button></div>
     {face && <div><Btn k="sm" onClick={chooseFace}>Choose a different photo</Btn></div>}
     <h2>Critters</h2><div className="cast">{group('nerds')}</div>
     <h2>Behaviour</h2><div className="stack">

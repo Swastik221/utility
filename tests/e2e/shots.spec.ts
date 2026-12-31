@@ -1,7 +1,7 @@
 import { test } from '@playwright/test'
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { act, launch, nav, onboard } from './app'
+import { act, launch, nav } from './app'
 
 // Takes a picture of every page in both themes, to be checked by eye.
 const out = process.env.SHOTS ?? 'test-results/shots'

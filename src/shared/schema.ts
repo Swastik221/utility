@@ -135,6 +135,7 @@ export interface AppState extends Persisted {
   platform: 'mac' | 'windows' | 'other'
   appVersion: string
   shortcutErrors: string[]
+  notice: string | null
 }
 
 export const defaultSettings = (): Settings => ({

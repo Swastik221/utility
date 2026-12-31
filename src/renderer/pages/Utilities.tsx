@@ -37,8 +37,8 @@ export const keyLabel = (k: string, platform: string) => k.split('+').map(p => (
 
 const NoteCard = ({ n }: { n: Note }) => {
   const s = useState$()
-  const [t, set] = useDraft(n.text, text => void act({ type: 'note.save', note: { ...n, text } }))
-  return <div className="card notec"><textarea aria-label="Note" maxLength={20_000} rows={Math.min(12, Math.max(3, t.split('\n').length + 1))} value={t} onChange={e => set(e.target.value)} /><div className="row"><span className="small soft cut grow">{s.tasks.find(x => x.id === n.taskId)?.title ?? when(n.updatedAt)}</span><Btn k="bare sm" icon="copy" aria-label="Copy note" onClick={() => void command({ type: 'text.copy', text: t })} /><Btn k="bare sm" icon="pin" aria-label="Pin note" aria-pressed={n.pinned} onClick={() => void act({ type: 'note.save', note: { ...n, text: t, pinned: !n.pinned } })} /><Btn k="bare sm" icon="trash" aria-label="Delete note" onClick={() => void act({ type: 'note.remove', id: n.id }, 'Note deleted.')} /></div></div>
+  const [t, set, forget] = useDraft(n.text, text => void act({ type: 'note.save', note: { ...n, text } }))
+  return <div className="card notec"><textarea aria-label="Note" maxLength={20_000} rows={Math.min(12, Math.max(3, t.split('\n').length + 1))} value={t} onChange={e => set(e.target.value)} /><div className="row"><span className="small soft cut grow">{s.tasks.find(x => x.id === n.taskId)?.title ?? when(n.updatedAt)}</span><Btn k="bare sm" icon="copy" aria-label="Copy note" onClick={() => void command({ type: 'text.copy', text: t })} /><Btn k="bare sm" icon="pin" aria-label="Pin note" aria-pressed={n.pinned} onClick={() => void act({ type: 'note.save', note: { ...n, text: t, pinned: !n.pinned } })} /><Btn k="bare sm" icon="trash" aria-label="Delete note" onClick={() => { forget(); void act({ type: 'note.remove', id: n.id }, 'Note deleted.') }} /></div></div>
 }
 const Notes = () => {
   const s = useState$()

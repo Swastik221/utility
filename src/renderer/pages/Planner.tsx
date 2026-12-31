@@ -6,7 +6,7 @@ import { act, command, uid, useNow, useState$ } from '../ui/bridge'
 import { Btn, Days, Field, Head, Modal, NumInput, Seg, TimeInput, Toggle } from '../ui/kit'
 import { TaskSheet } from './Tasks'
 
-const PX = 1.05
+const PX = 1.3
 const SNAP = 5
 const snap = (n: number) => Math.round(n / SNAP) * SNAP
 export const KIND_NAMES: Record<BlockKind, string> = { work: 'Work', study: 'Study', meal: 'Meal', workout: 'Workout', break: 'Break', personal: 'Personal', journal: 'Journal', sleep: 'Sleep' }
@@ -63,15 +63,15 @@ export const Planner = () => {
     const b = blocksFor(s, day).find(x => x.id === i.id)
     if (b) void act({ type: 'block.save', day, block: { ...b, start, length: end - start } })
   }
-  const place = (dy: number) => {
-    const { item, size } = from.current!, d = snap(dy / PX), len = item.end - item.start
+  const place = ({ item, size }: { item: Item; size: boolean }, dy: number) => {
+    const d = snap(dy / PX), len = item.end - item.start
     if (size) return { id: item.id, start: item.start, end: Math.min(1440, Math.max(item.start + SNAP, snap(item.end + d))) }
     const start = Math.min(1435, Math.max(0, item.start + d))
     return { id: item.id, start, end: start + len }
   }
   const down = (e: PE, item: Item, size: boolean) => { if (item.type === 'meeting' || e.button !== 0) return; e.stopPropagation(); (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); from.current = { y: e.clientY, item, size, moved: false } }
-  const move = (e: PE) => { const f = from.current; if (!f) return; if (Math.abs(e.clientY - f.y) > 3) f.moved = true; if (f.moved) setDrag(place(e.clientY - f.y)) }
-  const up = (e: PE) => { const f = from.current; from.current = null; if (!f) return; setDrag(null); if (f.moved) { const p = place(e.clientY - f.y); if (p.start !== f.item.start || p.end !== f.item.end) write(f.item, p.start, p.end) } else openItem(f.item) }
+  const move = (e: PE) => { const f = from.current; if (!f) return; if (Math.abs(e.clientY - f.y) > 3) f.moved = true; if (f.moved) setDrag(place(f, e.clientY - f.y)) }
+  const up = (e: PE) => { const f = from.current; from.current = null; if (!f) return; setDrag(null); if (f.moved) { const p = place(f, e.clientY - f.y); if (p.start !== f.item.start || p.end !== f.item.end) write(f.item, p.start, p.end) } else openItem(f.item) }
   const openItem = (i: Item) => {
     if (i.type === 'task') return setTask(i.id)
     if (i.type === 'meeting') return

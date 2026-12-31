@@ -5,6 +5,8 @@ import type { Role } from '@shared/ipc'
 import { mediaDir } from './store'
 
 const mac = process.platform === 'darwin'
+/** Automated tests run in windows that cannot be seen or clicked. Ignored in the packaged app. */
+const ghost = !app.isPackaged && process.env.MASCOT_TEST === '1'
 const devUrl = !app.isPackaged ? process.env.ELECTRON_RENDERER_URL : undefined
 const ORIGIN = devUrl ? new URL(devUrl).origin : 'app://mascot'
 const roles = new Map<number, Role>()
@@ -60,9 +62,10 @@ export const create = (role: Role, o: BrowserWindowConstructorOptions): BrowserW
     webPreferences: {
       preload: join(import.meta.dirname, '../preload/index.cjs'), additionalArguments: [`--role=${role}`],
       contextIsolation: true, sandbox: true, nodeIntegration: false, webSecurity: true, webviewTag: false, spellcheck: role === 'main',
-      navigateOnDragDrop: false, devTools: !app.isPackaged, backgroundThrottling: role !== 'mascot'
+      navigateOnDragDrop: false, devTools: !app.isPackaged, backgroundThrottling: !ghost && role !== 'mascot'
     }
   })
+  if (ghost) { w.setOpacity(0); w.setIgnoreMouseEvents(true); w.show = () => w.showInactive(); w.focus = () => undefined }
   const id = w.webContents.id
   roles.set(id, role)
   w.on('closed', () => roles.delete(id))

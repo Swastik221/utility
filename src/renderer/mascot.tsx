@@ -14,7 +14,7 @@ const App = () => {
   const [react, setReact] = useState<Life['react']>(null)
   const press = useRef<{ x: number; y: number; moved: boolean } | null>(null)
   const solid = useRef(false)
-  useEffect(() => { const off = [bridge.onLook(setLook), bridge.onNudge(setNudge), bridge.onReact(kind => setReact({ kind, at: Date.now() }))]; return () => off.forEach(f => f()) }, [])
+  useEffect(() => { const off = [bridge.onLook(setLook), bridge.onNudge(setNudge), bridge.onReact(kind => setReact({ kind, at: Date.now() }))]; void bridge.begin().then(b => { if (b.nudge) setNudge(b.nudge) }); return () => off.forEach(f => f()) }, [])
 
   useEffect(() => {
     // Only the character itself is touchable. The corners of its window let clicks fall through.

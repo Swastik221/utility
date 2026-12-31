@@ -156,6 +156,22 @@ describe('schedule', () => {
     expect(forecast(s, at(9)).slots[0]).toMatchObject({ start: 720, end: 810 })
     expect(forecast(s, at(22, 30)).overflow).toHaveLength(1)
   })
+  it('puts a short task into a gap that a long one does not fit', () => {
+    const base = withTask({ minutes: 120, top: true })
+    const s: Core = { ...base, tasks: [...base.tasks, newTask({ title: 'Short', minutes: 20 }, at(9), uid)], days: { [TODAY]: [block({ id: 'l', kind: 'meal', start: 570, length: 60, flexible: false }), block({ id: 'z', kind: 'sleep', start: 1380, length: 60, flexible: false })] } }
+    const f = forecast(s, at(9))
+    expect(f.slots.map(x => [x.start, x.end])).toEqual([[630, 750], [540, 560]])
+    expect(f.finish).toBe(750)
+  })
+  it('never double-books, for hundreds of random days', () => {
+    let seed = 11; const rnd = (n: number) => (seed = (seed * 48271) % 2147483647) % n
+    for (let i = 0; i < 400; i++) {
+      const s: Core = { ...core(), tasks: Array.from({ length: 1 + rnd(8) }, () => newTask({ title: 'T', minutes: 5 + rnd(150) }, at(9), uid)), days: { [TODAY]: Array.from({ length: rnd(5) }, (_, j) => block({ id: `m${j}`, kind: 'meal', start: rnd(1300), length: 5 + rnd(90), flexible: false })) } }
+      const { slots } = forecast(s, at(9))
+      const all = [...slots, ...s.days[TODAY]!.map(b => ({ start: b.start, end: b.start + b.length }))]
+      for (const a of slots) for (const b of all) if (a !== b) expect(a.start < b.end && a.end > b.start).toBe(false)
+    }
+  })
   it('spots a task that clashes with a meeting', () => {
     const s: Core = { ...withTask({ start: 570 }), meetings: [meeting({ start: at(10), end: at(10, 30) })] }
     expect(clashes(timeline(s, TODAY))).toHaveLength(1)

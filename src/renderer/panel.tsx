@@ -75,7 +75,7 @@ const Panel = ({ s }: { s: AppState }) => {
     setSaid((await bridge.say(q)).text)
   }
   return <div className="float panel">
-    <div className="row between top"><strong>{s.settings.mascot === 'custom' ? s.settings.customFaceName : c.name}</strong><div className="row" style={{ gap: 2 }}><Btn k="bare sm" icon="moon" aria-label="Quiet mode" title="Quiet mode is in Settings" onClick={() => void command({ type: 'open', page: 'settings' })} /><Btn k="bare sm" icon="out" aria-label="Open the planner" title="Open the planner" onClick={() => void command({ type: 'open', page: 'today' })} /><Btn k="bare sm" icon="x" aria-label="Close" onClick={() => void command({ type: 'panel.close' })} /></div></div>
+    <div className="row between top"><strong>{s.settings.mascot === 'custom' ? s.settings.customFaceName : c.name}</strong><div className="row" style={{ gap: 2 }}><Btn k="bare sm" icon="moon" aria-label="Quiet mode" title={s.settings.quiet ? 'Quiet mode is on' : 'Quiet mode'} aria-pressed={s.settings.quiet} onClick={() => { void act({ type: 'settings.patch', patch: { quiet: !s.settings.quiet } }); setSaid(s.settings.quiet ? 'I will speak up again.' : 'Quiet. Tap the moon when you want me back.') }} /><Btn k="bare sm" icon="out" aria-label="Open the planner" title="Open the planner" onClick={() => void command({ type: 'open', page: 'today' })} /><Btn k="bare sm" icon="x" aria-label="Close" onClick={() => void command({ type: 'panel.close' })} /></div></div>
     <div className="tabs" role="tablist"><button role="tab" aria-selected={tab === 'today'} onClick={() => setTab('today')}>Today</button><button role="tab" aria-selected={tab === 'tools'} onClick={() => setTab('tools')}>Tools</button></div>
     {tab === 'today' ? <>
       <Now s={s} now={now} />
@@ -86,7 +86,7 @@ const Panel = ({ s }: { s: AppState }) => {
         {w && <li><button type="button" className="link" onClick={() => void command({ type: 'open', page: 'workout' })}>{w.name}</button><span>{s.sessions.some(x => x.day === today && x.finishedAt) ? 'Done' : 'Workout'}</span></li>}
       </ul>
     </> : <div className="tools">
-      {([['camera', 'Area', () => command({ type: 'capture', mode: 'area' })], ['save', 'Screen', () => command({ type: 'capture', mode: 'screen' })], ['copy', 'Window', () => command({ type: 'capture', mode: 'window' })], ['note', 'Note', async () => setNote(true)], ['timer', `${s.settings.focusMinutes} min`, () => act({ type: 'focus.start', kind: 'focus', minutes: s.settings.focusMinutes, taskId: t?.id ?? null })], ['cup', 'Break', () => act({ type: 'focus.start', kind: 'break', minutes: s.settings.breakMinutes, taskId: null })], ['drop', 'Water', async () => { await act({ type: 'care.water' }); setSaid(pick(v, 'Good.', 'Cheers!')) }], ['book', 'Journal', () => command({ type: 'open', page: 'journal' })]] as const).map(([i, l, f]) => <button key={l} type="button" onClick={() => void f()}><Icon n={i} size={20} />{l}</button>)}
+      {([['camera', 'Area', () => command({ type: 'capture', mode: 'area' })], ['screen', 'Screen', () => command({ type: 'capture', mode: 'screen' })], ['win', 'Window', () => command({ type: 'capture', mode: 'window' })], ['note', 'Note', async () => setNote(true)], ['timer', `${s.settings.focusMinutes} min`, () => act({ type: 'focus.start', kind: 'focus', minutes: s.settings.focusMinutes, taskId: t?.id ?? null })], ['cup', 'Break', () => act({ type: 'focus.start', kind: 'break', minutes: s.settings.breakMinutes, taskId: null })], ['drop', 'Water', async () => { await act({ type: 'care.water' }); setSaid(pick(v, 'Good.', 'Cheers!')) }], ['book', 'Journal', () => command({ type: 'open', page: 'journal' })]] as const).map(([i, l, f]) => <button key={l} type="button" onClick={() => void f()}><Icon n={i} size={20} />{l}</button>)}
       {s.clips.length > 0 && <div className="clips">{s.clips.slice(0, 4).map(x => <button key={x.id} type="button" className="cut" title="Copy again" onClick={() => void command({ type: 'clip.copy', id: x.id })}>{x.text.trim().slice(0, 80)}</button>)}</div>}
     </div>}
     {said && <p className="said" role="status">{said}</p>}
@@ -97,7 +97,7 @@ const Panel = ({ s }: { s: AppState }) => {
 const App = () => {
   const s = useApp()
   const [n, setN] = useState<Nudge | null>(null)
-  useEffect(() => bridge.onNudge(setN), [])
+  useEffect(() => { const off = bridge.onNudge(setN); void bridge.begin().then(b => { if (b.nudge) setN(b.nudge) }); return off }, [])
   const ref = useAutoSize('panel.size')
   if (!s) return null
   return <div ref={ref} className="pad">{n ? <Bubble n={n} /> : <Panel s={s} />}<Toasts /></div>

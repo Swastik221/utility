@@ -45,6 +45,7 @@ function start(): void {
   let tries = 0
   let blockedUntil = 0
   let shortcutErrors: string[] = []
+  let notice = loaded.warning ?? (store.encrypted ? null : 'This computer cannot encrypt files right now, so your journal and clipboard history will not be saved. Everything else works.')
   let history: Core[] = []
   let nudge: Nudge | null = null
   let nudgeTimer: NodeJS.Timeout | null = null
@@ -53,6 +54,8 @@ function start(): void {
   let quick: BrowserWindow | null = null
   let panelOpen = false
   let quitting = false
+  let firstPage: Page | null = null
+  let quickPage: Page = 'today'
   let queued = false
   const picks = new Map<string, string>()
   const capture = new Capture()
@@ -66,7 +69,7 @@ function start(): void {
     return {
       ...rest, journal: role === 'main' && unlocked ? journal : [], clips: role === 'capture' || role === 'mascot' ? [] : clips,
       calendar, journalLocked: !unlocked, hasPasscode: passcode !== null, canTouchId: mac && systemPreferences.canPromptTouchID(),
-      platform: mac ? 'mac' : process.platform === 'win32' ? 'windows' : 'other', appVersion: app.getVersion(), shortcutErrors
+      platform: mac ? 'mac' : process.platform === 'win32' ? 'windows' : 'other', appVersion: app.getVersion(), shortcutErrors, notice: role === 'main' ? notice : null
     }
   }
   const broadcast = () => {
@@ -113,9 +116,10 @@ function start(): void {
   // ---------- Windows ----------
   const openMain = (page?: Page) => {
     if (!main || main.isDestroyed()) {
+      firstPage = page ?? null
       main = makeMain(core.settings.theme)
       const w = main
-      w.once('ready-to-show', () => { w.show(); if (page) w.webContents.send('page', page) })
+      w.once('ready-to-show', () => w.show())
       w.on('close', e => { if (!quitting && (mac || mascot.out)) { e.preventDefault(); w.hide(); if (passcode) { unlocked = false; broadcast() } } })
       w.on('closed', () => { main = null; if (!mac && !mascot.out && !quitting) app.quit() })
       return
@@ -165,7 +169,8 @@ function start(): void {
     if (!quick || quick.isDestroyed()) { quick = makeQuick(); quick.on('blur', () => quick?.hide()); quick.on('closed', () => { quick = null }) }
     const q = quick
     const area = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea
-    const go = () => { q.setBounds({ x: Math.round(area.x + (area.width - 640) / 2), y: Math.round(area.y + area.height * 0.2), width: 640, height: q.getBounds().height }); q.show(); q.focus(); q.webContents.send('page', seed === 'note' ? 'utilities' : 'today') }
+    const go = () => { q.setBounds({ x: Math.round(area.x + (area.width - 640) / 2), y: Math.round(area.y + area.height * 0.2), width: 640, height: q.getBounds().height }); q.show(); q.focus(); q.webContents.send('page', quickPage) }
+    quickPage = seed === 'note' ? 'utilities' : 'today'
     if (q.webContents.isLoading()) q.once('ready-to-show', go); else go()
   }
 
@@ -178,7 +183,8 @@ function start(): void {
       if (!keys) return
       try { if (!globalShortcut.register(keys, f)) shortcutErrors.push(name) } catch { shortcutErrors.push(name) }
     }
-    if (!core.settings.onboarded) return
+    // Test runs on a person's own computer must not take over their keys.
+    if (!core.settings.onboarded || (!app.isPackaged && process.env.MASCOT_TEST && !process.env.CI)) return
     bind('quick', s.quick, () => toggleQuick())
     bind('screenshot', s.screenshot, () => void takeShot('area'))
     bind('note', s.note, () => toggleQuick('note'))
@@ -463,6 +469,7 @@ function start(): void {
           return { ok: true, message: newer ? `Version ${tag.slice(1)} is out. The download page is open.` : 'You have the latest version.', update: newer }
         } catch { return { ok: false, message: 'Could not check for updates. Try again later.' } }
       }
+      case 'notice.close': notice = null; broadcast(); return { ok: true }
       case 'undo': return undo()
     }
   }
@@ -488,7 +495,9 @@ function start(): void {
     if (role === 'mascot' || role === 'capture') return { ok: false }
     const a = Action.safeParse(raw)
     if (!a.success) return { ok: false, message: 'That could not be saved. Check what you typed.' }
-    if (role !== 'main' && /^(?:journal|routine|settings|shot\.remove|onboard)/.test(a.data.type)) return { ok: false }
+    // The small windows may switch quiet mode and call the mascot home, and nothing else in settings.
+    const small = a.data.type === 'settings.patch' && Object.keys(a.data.patch).every(k => k === 'quiet' || k === 'mascotOut')
+    if (role !== 'main' && !small && /^(?:journal|routine|settings|shot\.remove|onboard)/.test(a.data.type)) return { ok: false }
     return act(a.data)
   })
   ipcMain.handle('command', async (e, raw): Promise<Result> => {
@@ -503,6 +512,10 @@ function start(): void {
     const r = answer(text, core, Date.now(), uid)
     for (const a of r.actions) act(Action.parse(a))
     return { text: r.text }
+  })
+  ipcMain.handle('begin', e => {
+    const role = guard(e)
+    return { nudge: role === 'mascot' || (role === 'panel' && !panelOpen) ? nudge : null, page: role === 'main' ? firstPage : role === 'quick' ? quickPage : null }
   })
   ipcMain.handle('capture', e => (guard(e) === 'capture' ? capture.current() : null))
 
@@ -555,7 +568,6 @@ function start(): void {
   const hidden = app.getLoginItemSettings().wasOpenedAtLogin && mascot.out
   if (!hidden) openMain()
   void refreshCalendar()
-  if (loaded.warning) void dialog.showMessageBox({ type: 'warning', message: 'Mascot repaired its files', detail: loaded.warning })
 }
 
 function hostOf(url: string): string { try { return url ? new URL(url).hostname : '' } catch { return '' } }

@@ -60,8 +60,8 @@ export const useNow = (ms = 1000): number => {
   return now
 }
 
-/** Keeps typing instant and saves a moment after the last key, and always on leaving. */
-export const useDraft = <T,>(value: T, save: (v: T) => void, ms = 500): [T, (v: T) => void] => {
+/** Keeps typing instant and saves a moment after the last key, and always on leaving. The third value drops an unsaved draft, for use before deleting. */
+export const useDraft = <T,>(value: T, save: (v: T) => void, ms = 500): [T, (v: T) => void, () => void] => {
   const [draft, setDraft] = useState(value)
   const pending = useRef<{ v: T } | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
@@ -70,7 +70,7 @@ export const useDraft = <T,>(value: T, save: (v: T) => void, ms = 500): [T, (v: 
   const flush = useCallback(() => { clearTimeout(timer.current); if (pending.current) { const { v } = pending.current; pending.current = null; saver.current(v) } }, [])
   useEffect(() => { if (!pending.current) setDraft(value) }, [value])
   useEffect(() => { window.addEventListener('blur', flush); window.addEventListener('pagehide', flush); return () => { window.removeEventListener('blur', flush); window.removeEventListener('pagehide', flush); flush() } }, [flush])
-  return [draft, useCallback((v: T) => { setDraft(v); pending.current = { v }; clearTimeout(timer.current); timer.current = setTimeout(flush, ms) }, [flush, ms])]
+  return [draft, useCallback((v: T) => { setDraft(v); pending.current = { v }; clearTimeout(timer.current); timer.current = setTimeout(flush, ms) }, [flush, ms]), useCallback(() => { clearTimeout(timer.current); pending.current = null }, [])]
 }
 export const useReduced = (): boolean => {
   const s = useApp()

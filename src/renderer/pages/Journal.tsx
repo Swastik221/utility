@@ -20,11 +20,11 @@ const Entry = ({ day, today }: { day: string; today: string }) => {
   const s = useState$(), e = s.journal.find(x => x.day === day), v = s.settings.theme
   const base: JournalEntry = e ?? { id: uid(), day, text: '', mood: null, tags: [], favorite: false, updatedAt: 0 }
   const save = (p: Partial<JournalEntry>) => void act({ type: 'journal.save', entry: { ...base, ...p } })
-  const [text, setText] = useDraft(base.text, t => { if (e || t.trim()) save({ text: t }) }, 600)
+  const [text, setText, forget] = useDraft(base.text, t => { if (e || t.trim()) save({ text: t }) }, 600)
   const hour = new Date().getHours(), words = text.trim() ? text.trim().split(/\s+/).length : 0
   const ask = (q: string) => setText(`${text}${text && !text.endsWith('\n') ? '\n\n' : ''}${q}\n`)
   return <article className="entry">
-    <div className="row between"><div><h1>{day === today ? 'Today' : longDate(day)}</h1><p className="soft small">{day === today ? longDate(day) : daysBetween(day, today) === 1 ? 'Yesterday' : ''}</p></div><div className="row"><Btn icon="star" aria-label="Favorite" aria-pressed={base.favorite} disabled={!e} onClick={() => save({ text, favorite: !base.favorite })} />{e && <Btn icon="trash" aria-label="Delete this entry" onClick={() => void act({ type: 'journal.remove', id: e.id }, 'Entry deleted.')} />}</div></div>
+    <div className="row between"><div><h1>{day === today ? 'Today' : longDate(day)}</h1><p className="soft small">{day === today ? longDate(day) : daysBetween(day, today) === 1 ? 'Yesterday' : ''}</p></div><div className="row"><Btn icon="star" aria-label="Favorite" aria-pressed={base.favorite} disabled={!e} onClick={() => save({ text, favorite: !base.favorite })} />{e && <Btn icon="trash" aria-label="Delete this entry" onClick={() => { forget(); void act({ type: 'journal.remove', id: e.id }, 'Entry deleted.') }} />}</div></div>
     <div className="row wrap" role="group" aria-label="Mood">{MOODS.map(m => <button key={m} type="button" className="b sm" aria-pressed={base.mood === m} onClick={() => save({ text, mood: base.mood === m ? null : m })}>{MOOD[m]}</button>)}</div>
     {base.mood === 'low' && day === today && <p className="notice">Rough day. That is allowed. Nothing here will push you today, and talking to someone you trust can help more than any plan.</p>}
     <textarea className="paper" aria-label="Journal entry" maxLength={100_000} autoFocus placeholder={hour < 12 ? pick(v, 'Set the terms for today.', 'How would you like today to go?') : pick(v, 'No audience. Say it straight.', 'How did today go?')} value={text} onChange={x => setText(x.target.value)} />

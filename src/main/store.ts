@@ -51,11 +51,13 @@ export class Store {
     mkdirSync(dir(), { recursive: true, mode: 0o700 })
     let warning: string | null = null
     let state = emptyState(now)
-    if (existsSync(file('state.json'))) {
-      const tries = ['state.json', ...this.backups()]
+    const tries = ['state.json', ...this.backups()].filter(name => existsSync(file(name)))
+    if (tries.length) {
       const good = tries.find(name => { try { state = parseState(JSON.parse(readFileSync(file(name), 'utf8'))); return true } catch { return false } })
       if (good !== 'state.json') {
         setAside('state.json')
+        // Written back at once, so closing the app right after a repair cannot lose it again.
+        if (good) writeAtomic(file('state.json'), JSON.stringify(state))
         warning = good ? 'Your planner file was damaged, so the last good backup was restored.' : 'Your planner file could not be read. It was kept safe and a new one was started.'
       }
     }

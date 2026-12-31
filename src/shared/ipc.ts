@@ -41,6 +41,7 @@ export const Command = z.discriminatedUnion('type', [
   z.object({ type: z.literal('journal.export') }),
   z.object({ type: z.literal('update.check') }),
   z.object({ type: z.literal('screen.permission') }),
+  z.object({ type: z.literal('notice.close') }),
   z.object({ type: z.literal('undo') })
 ])
 export type Command = z.infer<typeof Command>
@@ -56,6 +57,8 @@ export interface Bridge {
   command(command: Command): Promise<Result>
   say(text: string): Promise<{ text: string }>
   capture(): Promise<CaptureInfo | null>
+  /** What a window missed while it was still loading. */
+  begin(): Promise<{ nudge: Nudge | null; page: Page | null }>
   onState(f: (s: AppState) => void): () => void
   onNudge(f: (n: Nudge | null) => void): () => void
   onLook(f: (l: Look) => void): () => void

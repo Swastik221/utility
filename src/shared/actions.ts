@@ -183,7 +183,11 @@ export const reduce = (s: Core, a: Action, now: number, uid: () => string): Core
       })
       return { ...s, sessions: [{ id: uid(), workoutId: w.id, name: w.name, day: today, startedAt: now, finishedAt: null, entries }, ...s.sessions] }
     }
-    case 'session.save': return s.sessions.some(x => x.id === a.session.id) ? { ...s, sessions: upsert(s.sessions, a.session) } : s
+    case 'session.save': {
+      // A late auto-save must never reopen a finished workout.
+      const old = s.sessions.find(x => x.id === a.session.id)
+      return old ? { ...s, sessions: upsert(s.sessions, { ...a.session, day: old.day, startedAt: old.startedAt, finishedAt: old.finishedAt }) } : s
+    }
     case 'session.finish': return { ...s, sessions: s.sessions.map(x => (x.id === a.id ? { ...x, finishedAt: now } : x)), care: { ...s.care, lastBreak: now } }
     case 'session.remove': return { ...s, sessions: drop(s.sessions, a.id) }
 

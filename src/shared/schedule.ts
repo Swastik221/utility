@@ -78,23 +78,23 @@ export const forecast = (s: Core & { meetings: Meeting[] }, now: number): Foreca
     .filter(i => i.type === 'meeting' || (i.type === 'block' && !['work', 'study'].includes(i.kind)))
     .sort(byStart)
   const bed = items.find(i => i.kind === 'sleep' && i.start > 720)?.start ?? 1440
-  let cursor = minutesOf(now)
+  const from = minutesOf(now)
+  const taken = busy.map(b => ({ start: b.start, end: b.end }))
   const slots: Slot[] = []
   const overflow: string[] = []
   let workLeft = 0
   for (const t of open) {
     const need = Math.round(remaining(t, now))
     workLeft += need
-    const running = t.startedAt !== null
-    let start = running ? cursor : Math.max(cursor, t.start ?? 0)
-    if (!running) {
-      for (const b of busy) if (start < b.end && start + need > b.start) start = b.end
-    }
-    slots.push({ id: t.id, start, end: start + need })
-    if (start + need > bed) overflow.push(t.id)
-    cursor = start + need
+    // What is running keeps running. Everything else takes the first gap it fits in, so a short task can go before dinner.
+    let start = t.startedAt !== null ? from : Math.max(from, t.start ?? 0)
+    if (t.startedAt === null) for (const b of [...taken].sort(byStart)) if (start < b.end && start + need > b.start) start = b.end
+    const slot = { id: t.id, start, end: start + need }
+    slots.push(slot); taken.push(slot)
+    if (slot.end > bed) overflow.push(t.id)
   }
-  return { slots, finish: slots.at(-1)?.end ?? minutesOf(now), workLeft, overflow }
+  const fits = slots.filter(x => !overflow.includes(x.id))
+  return { slots, finish: Math.max(from, ...(fits.length ? fits : slots).map(x => x.end)), workLeft, overflow }
 }
 
 /** Keeps fixed blocks still and moves flexible ones out of the way, in order, starting at `from`. */
