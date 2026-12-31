@@ -70,8 +70,9 @@ await p.evaluate(async () => { const m = (window as unknown as { mascot: { act: 
 await wait(1200); await home(); await until('the mascot speaks when the timer ends', () => windows().length === 2, 20_000); await wait(700); shot('timer-ended')
 
 // Dragged home
-b = body(); const [W, H] = /(\d+)x(\d+)/.exec(sh('wm', 'size').trim().split('\n').at(-1)!)!.slice(1).map(Number) as [number, number]
-const across = Math.abs(b.x + b.w / 2) > 0 && sh('dumpsys', 'input').includes('Orientation1') ? [H, W] : [W, H], [SW, SH] = [Math.max(across[0]!, b.x + b.w), across[1]!]
+b = body()
+// The picture itself knows how large the screen is and which way it is turned
+const png = raw('exec-out', 'screencap', '-p'), SW = png.readUInt32BE(16), SH = png.readUInt32BE(20)
 sh('input', 'swipe', String(Math.round(b.x + b.w / 2)), String(Math.round(b.y + b.h / 3)), String(Math.round(SW / 2)), String(Math.round(SH - 70 * d)), '900')
 await until('dragging to the bottom sends them home', () => windows().length === 0)
 
@@ -101,6 +102,8 @@ const errors = sh('logcat', '-d').split('\n').filter(l => /Capacitor\/Console.*(
 for (const [name, tab] of [['planner', 'Planner'], ['tasks', 'Tasks'], ['journal', 'Journal']] as const) { await p.getByRole('navigation').getByRole('button', { name: tab, exact: true }).first().click(); await wait(700); shot(name) }
 await p.evaluate(async () => { await (window as unknown as { mascot: { act: (a: unknown) => Promise<unknown> } }).mascot.act({ type: 'settings.patch', patch: { theme: 'nerds', mascot: 'inky', mascotOut: true } }) })
 await until('Inky comes out', () => windows().length === 1); await wait(1500); await p.getByRole('navigation').getByRole('button', { name: 'Today', exact: true }).first().click(); await wait(900); shot('nerds'); await home(); b = body(); tap(b.x + b.w / 2, b.y + b.h / 2); await wait(1500); shot('nerds-ring')
+// Over an ordinary app, for the landing page
+tap(20 * d, 300 * d); await wait(800); sh('am', 'start', '-a', 'android.settings.SETTINGS'); await wait(3500); b = body(); tap(b.x + b.w / 2, b.y + b.h / 2); await wait(2500); shot('over-settings')
 await device.close(); raw('uninstall', PKG)
 if (small) {
   // The slimmed-down build people really install cannot be driven from here, so check that it opens, draws its first page, and does not crash
