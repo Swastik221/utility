@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:keep="@xml/config,@layout/capacitor_bridge_layout_main,@drawable/ic_stat" />
