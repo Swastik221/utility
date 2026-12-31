@@ -1,4 +1,4 @@
-// Publishes installers that were built and tested on GitHub to the public downloads page. Usage: npm run release [run id]
+// Publishes installers that were built and tested on GitHub to the public downloads page. Usage: npm run release [run id] [folder with installers already downloaded from that run]
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
@@ -12,7 +12,9 @@ const info = JSON.parse(gh('run', 'view', run, '--json', 'headSha,conclusion'))
 if (info.conclusion !== 'success') throw new Error(`Build ${run} did not succeed`)
 if (info.headSha !== head) throw new Error(`Build ${run} is for ${info.headSha.slice(0, 7)}, but this folder is at ${head.slice(0, 7)}`)
 const dir = mkdtempSync(join(tmpdir(), 'stoic-release-')), out = join(dir, 'out'); mkdirSync(out)
-for (const os of ['macos-latest', 'windows-latest']) for (let i = 1; ; i++) { try { gh('run', 'download', run, '-n', `installers-${os}`, '-D', join(dir, `${os}-${i}`)); for (const f of readdirSync(join(dir, `${os}-${i}`), { recursive: true })) if (/Stoic-[\w-]+\.(?:dmg|exe)$/.test(String(f))) copyFileSync(join(dir, `${os}-${i}`, String(f)), join(out, String(f).split(/[\\/]/).at(-1))); break } catch (e) { if (i === 4) throw e; console.log(`retrying ${os}`) } }
+const pick = from => { for (const f of readdirSync(from, { recursive: true })) if (/Stoic-[\w-]+\.(?:dmg|exe)$/.test(String(f))) copyFileSync(join(from, String(f)), join(out, String(f).split(/[\\/]/).at(-1))) }
+if (process.argv[3]) pick(process.argv[3])
+else for (const os of ['macos-latest', 'windows-latest']) for (let i = 1; ; i++) { try { gh('run', 'download', run, '-n', `installers-${os}`, '-D', join(dir, `${os}-${i}`)); pick(join(dir, `${os}-${i}`)); break } catch (e) { if (i === 4) throw e; console.log(`retrying ${os}`) } }
 const want = ['Stoic-mac-arm64.dmg', 'Stoic-mac-x64.dmg', 'Stoic-windows-setup.exe'], have = readdirSync(out).sort()
 if (JSON.stringify(have) !== JSON.stringify(want)) throw new Error(`Expected ${want}, found ${have}`)
 for (const f of have) if (statSync(join(out, f)).size < 50e6) throw new Error(`${f} looks too small`)

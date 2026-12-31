@@ -25,7 +25,7 @@ npm run dev
 1. Change `version` in `package.json`, commit, and push.
 2. Run the "Build and test" workflow on GitHub. It builds, installs and tests the app on real Mac and Windows machines.
 3. Run `npm run release`. It takes the installers from that run and publishes them to the public `stoic-releases` page, which the landing page and the app's update check use.
-4. To update the landing page, run `npm run site`, then deploy `site-dist` with `npx vercel deploy site-dist --prod`.
+4. To update the landing page, run `npm run site`, then `npx vercel link site-dist --project stoic-planner` and `npx vercel deploy site-dist --prod`. The page lives at https://stoic-planner.vercel.app.
 
 While this repository is private, build minutes are limited, and Mac minutes cost ten times as much. That is why the workflow only starts when asked.
 
