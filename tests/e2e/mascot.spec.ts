@@ -44,7 +44,7 @@ test('its actions fan out around it, answer, and change the plan', async () => {
   for (const b of await c.locator('.spoke[data-show]').all()) { const x = (await b.boundingBox())!, v = await c.evaluate(() => ({ w: innerWidth, h: innerHeight })); expect(x.x).toBeGreaterThanOrEqual(0); expect(x.y).toBeGreaterThanOrEqual(0); expect(x.x + x.width).toBeLessThanOrEqual(v.w); expect(x.y + x.height).toBeLessThanOrEqual(v.h) }
   const planner = c.getByRole('button', { name: 'Open the planner' })
   await expect(planner).not.toHaveAttribute('data-show', /.*/)
-  await planner.focus(); await expect(planner).toHaveAttribute('data-show', /.*/)
+  await planner.focus(); await c.keyboard.press('Shift+Tab'); await c.keyboard.press('Tab'); await expect(planner).toHaveAttribute('data-show', /.*/)
   await expect(c.locator('.words')).toContainText('Open the planner')
   // Typing anywhere starts asking
   await c.evaluate(() => (document.activeElement as HTMLElement).blur())

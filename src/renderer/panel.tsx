@@ -47,7 +47,7 @@ const Actions = ({ s, a, now }: { s: AppState; a: Anchor; now: number }) => {
   const todo = inOrder(tasksFor(s, dayKey(now)).filter(x => !x.doneAt)), next = todo.find(x => x !== t)
   const [out, setOut] = useState(false), [spin, setSpin] = useState(0), [held, setHeld] = useState(false)
   const [hint, setHint] = useState(''), [said, setSaid] = useState(''), [typing, setTyping] = useState<'ask' | 'note' | null>(null), [text, setText] = useState('')
-  const input = useRef<HTMLInputElement>(null), grab = useRef<{ angle: number; spin: number; last: number; at: number; speed: number } | null>(null), wheel = useRef(0)
+  const input = useRef<HTMLInputElement>(null), grab = useRef<{ angle: number; spin: number; last: number; at: number; speed: number } | null>(null), wheel = useRef(0), tabbed = useRef(false)
   const reduced = useReduced()
   const shut = () => void command({ type: 'panel.close' })
   const does = (x: unknown, then = '') => { void bridge.act(x).then(r => { if (!r.ok) setSaid(r.message ?? 'That did not work.') }); if (then) setSaid(then); else shut() }
@@ -76,6 +76,7 @@ const Actions = ({ s, a, now }: { s: AppState; a: Anchor; now: number }) => {
 
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
+      tabbed.current = e.key === 'Tab'
       if (e.key === 'Escape') { if (typing) { setTyping(null); setSaid('') } else shut(); return }
       if (typing) return
       if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { e.preventDefault(); setSpin(x => Math.round(x) + 1) }
@@ -105,7 +106,7 @@ const Actions = ({ s, a, now }: { s: AppState; a: Anchor; now: number }) => {
         onPointerMove={e => { const g = grab.current; if (!g) return; let d = angle(e) - g.angle; if (d > 180) d -= 360; if (d < -180) d += 360; const x = g.spin + d / step, t2 = performance.now(); g.speed = (x - g.last) / Math.max(8, t2 - g.at); g.last = x; g.at = t2; setSpin(x) }}
         onPointerUp={() => { const g = grab.current; grab.current = null; setHeld(false); if (g) setSpin(Math.round(g.last + (reduced ? 0 : g.speed * 260))) }} /></svg>}
     <div className="spokes" data-held={held || undefined}>{moves.map((m, i) => { const p = out && !typing ? places[i]! : { x: a.x, y: a.y, show: false, far: 9 }; return <button key={m.label.startsWith('Just 2') ? 'start' : m.label} type="button" data-solid className="spoke" data-first={i === 0 || undefined} data-show={p.show || undefined} aria-label={m.label} tabIndex={typing ? -1 : 0}
-      style={{ transform: `translate(${p.x - 24}px, ${p.y - 24}px) scale(${p.show ? 1 : 0.3})`, transitionDelay: held ? '0ms' : `${Math.min(4, p.far) * 26}ms` }} /* Only a pointer that really moves counts. A reopened window can still remember the old one. */ onPointerMove={() => setHint(m.label)} onPointerLeave={() => setHint('')} onFocus={() => { setHint(m.label); bring(i) }} onBlur={() => setHint('')} onClick={() => { setHint(''); m.go() }}
+      style={{ transform: `translate(${p.x - 24}px, ${p.y - 24}px) scale(${p.show ? 1 : 0.3})`, transitionDelay: held ? '0ms' : `${Math.min(4, p.far) * 26}ms` }} /* Only a pointer that really moves counts. A reopened window can still remember the old one. */ onPointerMove={() => setHint(m.label)} onPointerLeave={() => setHint('')} onFocus={() => { /* The system focuses the first button by itself when the window opens, which is not a choice */ if (tabbed.current) setHint(m.label); bring(i) }} onBlur={() => setHint('')} onClick={() => { setHint(''); m.go() }}
       onWheel={e => { wheel.current += e.deltaY + e.deltaX; if (Math.abs(wheel.current) > 36) { const d = Math.sign(wheel.current); wheel.current = 0; setSpin(x => Math.round(x) + d) } }}><i><Icon n={m.icon} size={21} /></i></button> })}</div>
     <Words a={a} reach={typing ? a.size / 2 + 22 : reach} live>
       {typing ? <>{said && <Line k="said">{said}</Line>}<form data-solid onSubmit={e => { e.preventDefault(); void send() }}><input ref={input} maxLength={typing === 'ask' ? 500 : 2000} aria-label={typing === 'ask' ? 'Ask or add' : 'Write a note'} placeholder={typing === 'ask' ? 'gym at 6, or what is left?' : t ? `Note for ${t.title}` : 'Write a note'} value={text} onChange={e => setText(e.target.value)} /></form></>
