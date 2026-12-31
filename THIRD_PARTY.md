@@ -1,4 +1,4 @@
-# Third-party software in Mascot
+# Third-party software in Stokewick
 
 | Component | Licence |
 | --- | --- |

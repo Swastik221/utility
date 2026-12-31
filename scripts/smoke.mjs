@@ -7,16 +7,16 @@ import { join } from 'node:path'
 import { getCurrentFuseWire, FuseState, FuseV1Options as F } from '@electron/fuses'
 
 const mac = process.platform === 'darwin'
-const exe = process.argv[2] ?? (mac ? `release/mac${process.arch === 'arm64' ? '-arm64' : ''}/Mascot.app/Contents/MacOS/Mascot` : 'release/win-unpacked/Mascot.exe')
+const exe = process.argv[2] ?? (mac ? `release/mac${process.arch === 'arm64' ? '-arm64' : ''}/Stokewick.app/Contents/MacOS/Stokewick` : 'release/win-unpacked/Stokewick.exe')
 if (!existsSync(exe)) throw new Error(`missing ${exe}`)
 const must = (ok, what) => { if (!ok) throw new Error(`failed: ${what}`); console.log(`ok   ${what}`) }
 const fuses = await getCurrentFuseWire(exe)
 for (const [f, want] of [[F.RunAsNode, FuseState.DISABLE], [F.EnableNodeOptionsEnvironmentVariable, FuseState.DISABLE], [F.EnableNodeCliInspectArguments, FuseState.DISABLE], [F.OnlyLoadAppFromAsar, FuseState.ENABLE], [F.EnableEmbeddedAsarIntegrityValidation, FuseState.ENABLE]]) must(fuses[f] === want, `fuse ${F[f]}`)
 
-const dir = mkdtempSync(join(tmpdir(), 'mascot-smoke-')), port = 9300 + Math.floor(Math.random() * 500)
+const dir = mkdtempSync(join(tmpdir(), 'stokewick-smoke-')), port = 9300 + Math.floor(Math.random() * 500)
 const go = () => spawn(exe, [`--user-data-dir=${dir}`, `--remote-debugging-port=${port}`, '--use-mock-keychain'], { stdio: 'inherit' })
 const attach = async () => { for (let i = 0; i < 80; i++) { try { return await chromium.connectOverCDP(`http://127.0.0.1:${port}`) } catch { await new Promise(r => setTimeout(r, 250)) } } throw new Error('the app did not start') }
-const page = async (b, role) => { for (let i = 0; i < 80; i++) { const p = b.contexts().flatMap(c => c.pages()).find(x => x.url() === `app://mascot/${role}.html`); if (p) return p; await new Promise(r => setTimeout(r, 250)) } throw new Error(`no ${role} window`) }
+const page = async (b, role) => { for (let i = 0; i < 80; i++) { const p = b.contexts().flatMap(c => c.pages()).find(x => x.url() === `app://stokewick/${role}.html`); if (p) return p; await new Promise(r => setTimeout(r, 250)) } throw new Error(`no ${role} window`) }
 const stop = c => new Promise(done => { c.once('exit', done); c.kill(); setTimeout(() => c.kill('SIGKILL'), 5000) })
 
 let child = go()

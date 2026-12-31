@@ -27,6 +27,7 @@ export const Onboarding = () => {
       <div className="faces">{(['cat', 'inky', 'bunny'] as const).map((id, i) => <Mascot key={id} id={id} size={i === 1 ? 176 : 124} follow />)}</div>
       <h1>NERDS</h1><p>Clear desk, sharp pencils. For days that need calm.</p>
     </button>
+    <p className="brand first">Stokewick</p>
     <p className="pickline">Pick your world. Everything works the same in both, and you can switch at any time.</p>
   </div>
   return <div className="setup scroll">{step === 1 ? <form className="col" onSubmit={e => { e.preventDefault(); setStep(2) }}>

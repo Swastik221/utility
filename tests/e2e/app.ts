@@ -8,8 +8,8 @@ declare global { interface Window { mascot: Bridge } }
 export interface Run { app: ElectronApplication; main: Page; dir: string; errors: string[]; page(role: string): Promise<Page>; close(): Promise<void> }
 
 /** Every test gets its own empty data folder and a pretend keychain, so nothing real is touched. */
-export const launch = async (dir = mkdtempSync(join(tmpdir(), 'mascot-test-'))): Promise<Run> => {
-  const app = await _electron.launch({ args: [resolve('.'), `--user-data-dir=${dir}`], env: { ...process.env, MASCOT_TEST: '1' } as Record<string, string> })
+export const launch = async (dir = mkdtempSync(join(tmpdir(), 'stokewick-test-'))): Promise<Run> => {
+  const app = await _electron.launch({ args: [resolve('.'), `--user-data-dir=${dir}`], env: { ...process.env, STOKEWICK_TEST: '1' } as Record<string, string> })
   const errors: string[] = []
   const watch = (p: Page) => { p.on('pageerror', e => errors.push(String(e))); p.on('console', m => { if (m.type() === 'error') errors.push(m.text()) }) }
   app.on('window', watch)

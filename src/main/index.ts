@@ -23,20 +23,20 @@ import { lockDown, makeMain, makePanel, makeQuick, openLink, overlay, registerSc
 const mac = process.platform === 'darwin'
 const RELEASES = 'https://github.com/Swastik221/utility/releases'
 // The test run never touches the real keychain. This switch is ignored in the packaged app.
-if (!app.isPackaged && process.env.MASCOT_TEST) app.commandLine.appendSwitch('use-mock-keychain')
+if (!app.isPackaged && process.env.STOKEWICK_TEST) app.commandLine.appendSwitch('use-mock-keychain')
 
-app.setName('Mascot')
-app.setAppUserModelId('com.swastik221.mascot')
+app.setName('Stokewick')
+app.setAppUserModelId('com.swastik221.stokewick')
 app.enableSandbox()
 registerScheme()
 if (!app.requestSingleInstanceLock()) app.quit()
-else void app.whenReady().then(start).catch(e => { console.error(e); dialog.showErrorBox('Mascot could not start', String(e instanceof Error ? e.message : e)); app.exit(1) })
+else void app.whenReady().then(start).catch(e => { console.error(e); dialog.showErrorBox('Stokewick could not start', String(e instanceof Error ? e.message : e)); app.exit(1) })
 
 const uid = () => randomUUID()
 
 function start(): void {
   lockDown()
-  const store = new Store(failing => { notice = failing ? 'Your changes cannot be saved right now. Check that the disk is not full. Mascot keeps trying, so please leave it open.' : null; broadcast() })
+  const store = new Store(failing => { notice = failing ? 'Your changes cannot be saved right now. Check that the disk is not full. Stokewick keeps trying, so please leave it open.' : null; broadcast() })
   const loaded = store.load(Date.now())
   let core: Core = { ...loaded.state, journal: loaded.secrets.journal, clips: pruneClips(loaded.secrets.clips, Date.now(), loaded.state.settings.clipboard.keepDays), meetings: [] }
   let calendarUrl = loaded.secrets.calendarUrl
@@ -200,7 +200,7 @@ function start(): void {
       try { if (!globalShortcut.register(keys, f)) shortcutErrors.push(name) } catch { shortcutErrors.push(name) }
     }
     // Test runs on a person's own computer must not take over their keys.
-    if (!core.settings.onboarded || (!app.isPackaged && process.env.MASCOT_TEST && !process.env.CI)) return
+    if (!core.settings.onboarded || (!app.isPackaged && process.env.STOKEWICK_TEST && !process.env.CI)) return
     bind('quick', s.quick, () => toggleQuick())
     bind('screenshot', s.screenshot, () => void takeShot('area'))
     bind('note', s.note, () => toggleQuick('note'))
@@ -227,7 +227,7 @@ function start(): void {
   let tray: Tray | null = null
   let trayKey = ''
   const trayMenu = () => Menu.buildFromTemplate([
-    { label: 'Open Mascot', click: () => openMain('today') },
+    { label: 'Open Stokewick', click: () => openMain('today') },
     { label: core.settings.mascotOut ? `Call ${mascotName()} back` : `Send ${mascotName()} out`, enabled: core.settings.onboarded, click: () => act({ type: 'settings.patch', patch: { mascotOut: !core.settings.mascotOut } }) },
     { label: 'Quiet mode', type: 'checkbox', checked: core.settings.quiet, click: () => act({ type: 'settings.patch', patch: { quiet: !core.settings.quiet } }) },
     { type: 'separator' },
@@ -235,7 +235,7 @@ function start(): void {
     { label: 'Take a screenshot', click: () => void takeShot('area') },
     { type: 'separator' },
     { label: 'Settings', click: () => openMain('settings') },
-    { label: 'Quit Mascot', click: () => app.quit() }
+    { label: 'Quit Stokewick', click: () => app.quit() }
   ])
   const mascotName = () => (core.settings.mascot === 'custom' ? core.settings.customFaceName || 'My hero' : character(core.settings.mascot).name)
   const refreshTray = () => {
@@ -251,7 +251,7 @@ function start(): void {
     if (img.isEmpty()) return
     if (!mac) img = img.resize({ width: 32, height: 32, quality: 'best' })
     tray = new Tray(img)
-    tray.setToolTip('Mascot')
+    tray.setToolTip('Stokewick')
     if (!mac) tray.on('click', () => openMain())
     refreshTray()
   }
@@ -259,7 +259,7 @@ function start(): void {
   // ---------- Utilities ----------
   const takeShot = async (mode: 'screen' | 'area' | 'window'): Promise<Result> => {
     if (capture.busy) return { ok: false, message: 'A capture is already open.' }
-    if (!await screenAllowed()) return { ok: false, message: 'Your Mac needs your permission first. In System Settings, open Privacy and Security, then Screen Recording, and switch on Mascot. Then open Mascot again.' }
+    if (!await screenAllowed()) return { ok: false, message: 'Your Mac needs your permission first. In System Settings, open Privacy and Security, then Screen Recording, and switch on Stokewick. Then open Stokewick again.' }
     if (panelOpen) { panelOpen = false; panel?.hide() }
     quick?.hide()
     try {
@@ -275,7 +275,7 @@ function start(): void {
       react('eat')
       return { ok: true, message: active ? `Saved, copied and attached to "${active.title}".` : 'Saved and copied.' }
     } catch {
-      return { ok: false, message: mac ? 'Your Mac did not allow a screenshot. Allow Mascot under Screen Recording in System Settings.' : 'The screen could not be captured. Try again.' }
+      return { ok: false, message: mac ? 'Your Mac did not allow a screenshot. Allow Stokewick under Screen Recording in System Settings.' : 'The screen could not be captured. Try again.' }
     }
   }
   const copyImage = (img: Electron.NativeImage) => clipboard.write([new ClipboardItem({ 'image/png': new Blob([new Uint8Array(img.toPNG())], { type: 'image/png' }) })])
@@ -433,19 +433,19 @@ function start(): void {
       }
       case 'data.export': {
         if (!unlocked) return { ok: false, message: 'Unlock the journal first, because the backup includes it.' }
-        const r = await dialog.showSaveDialog(main!, { defaultPath: join(app.getPath('documents'), 'mascot-backup.json'), filters: [{ name: 'Mascot backup', extensions: ['json'] }] })
+        const r = await dialog.showSaveDialog(main!, { defaultPath: join(app.getPath('documents'), 'stokewick-backup.json'), filters: [{ name: 'Stokewick backup', extensions: ['json'] }] })
         if (r.canceled || !r.filePath) return { ok: true }
         const { journal, clips: _c, meetings: _m, ...state } = core
-        await writeFile(r.filePath, JSON.stringify({ app: 'mascot', state, journal }, null, 2), { mode: 0o600 })
+        await writeFile(r.filePath, JSON.stringify({ app: 'stokewick', state, journal }, null, 2), { mode: 0o600 })
         return { ok: true, message: 'Backup saved. It is not encrypted, so keep it somewhere private.' }
       }
       case 'data.import': {
         if (!unlocked) return { ok: false, message: 'Unlock the journal first.' }
-        const r = await dialog.showOpenDialog(main!, { properties: ['openFile'], filters: [{ name: 'Mascot backup', extensions: ['json'] }] })
+        const r = await dialog.showOpenDialog(main!, { properties: ['openFile'], filters: [{ name: 'Stokewick backup', extensions: ['json'] }] })
         if (r.canceled || !r.filePaths[0]) return { ok: true }
         try {
           const raw = JSON.parse(await readFile(r.filePaths[0], 'utf8')) as { app?: string; state?: unknown; journal?: unknown }
-          if (raw.app !== 'mascot') throw new Error()
+          if (raw.app !== 'stokewick') throw new Error()
           const state = parseState(raw.state)
           const journal = Secrets.shape.journal.parse(raw.journal)
           const before = core
@@ -455,7 +455,7 @@ function start(): void {
           commit({ ...core, ...state, journal, shots: state.shots.filter(x => has('shots', x.file)), settings: { ...s, customFace: has('images', s.customFace) ? s.customFace : null, mascot: s.mascot === 'custom' && !has('images', s.customFace) ? 'ronin' : s.mascot, coverFile: has('images', s.coverFile) ? s.coverFile : null, cover: s.cover === 'custom' && !has('images', s.coverFile) ? 'generated' : s.cover } })
           history = [{ id: ++undoId, before, after: core, whole: true }]
           return { ok: true, message: 'Backup restored.', undo: undoId }
-        } catch { return { ok: false, message: 'That file is not a Mascot backup, so nothing was changed.' } }
+        } catch { return { ok: false, message: 'That file is not a Stokewick backup, so nothing was changed.' } }
       }
       case 'journal.export': {
         if (!unlocked) return { ok: false, message: 'Unlock the journal first.' }
@@ -465,7 +465,7 @@ function start(): void {
         return { ok: true, message: 'Journal saved as a text file. It is not encrypted.' }
       }
       case 'data.erase': {
-        const r = await dialog.showMessageBox(main!, { type: 'warning', buttons: ['Cancel', 'Erase everything'], defaultId: 0, cancelId: 0, message: 'Erase everything in Mascot?', detail: 'This deletes your plans, journal, workouts, notes, screenshots and backups from this computer. It cannot be undone.' })
+        const r = await dialog.showMessageBox(main!, { type: 'warning', buttons: ['Cancel', 'Erase everything'], defaultId: 0, cancelId: 0, message: 'Erase everything in Stokewick?', detail: 'This deletes your plans, journal, workouts, notes, screenshots and backups from this computer. It cannot be undone.' })
         if (r.response !== 1) return { ok: true }
         store.erase(); history = []; calendarUrl = ''; passcode = null; unlocked = true
         calendar = { connected: false, host: '', checkedAt: null, error: null }
@@ -576,12 +576,12 @@ function start(): void {
 
   // ---------- Life of the app ----------
   Menu.setApplicationMenu(mac ? Menu.buildFromTemplate([
-    { label: 'Mascot', submenu: [{ role: 'about' }, { type: 'separator' }, { label: 'Settings', accelerator: 'Cmd+,', click: () => openMain('settings') }, { type: 'separator' }, { role: 'hide' }, { role: 'hideOthers' }, { role: 'unhide' }, { type: 'separator' }, { role: 'quit' }] },
+    { label: 'Stokewick', submenu: [{ role: 'about' }, { type: 'separator' }, { label: 'Settings', accelerator: 'Cmd+,', click: () => openMain('settings') }, { type: 'separator' }, { role: 'hide' }, { role: 'hideOthers' }, { role: 'unhide' }, { type: 'separator' }, { role: 'quit' }] },
     { role: 'editMenu' },
     { label: 'Window', submenu: [{ role: 'minimize' }, { role: 'close' }, { role: 'togglefullscreen' }] }
   ]) : null)
   // Lets the test run open the quick bar without pressing real keys. Does nothing in the packaged app.
-  if (!app.isPackaged && process.env.MASCOT_TEST) (app as NodeJS.EventEmitter).on('test:quick', () => toggleQuick('ask'))
+  if (!app.isPackaged && process.env.STOKEWICK_TEST) (app as NodeJS.EventEmitter).on('test:quick', () => toggleQuick('ask'))
   app.on('second-instance', () => openMain())
   app.on('activate', () => { if (!main?.isVisible()) openMain() })
   app.on('window-all-closed', () => { if (!mac) app.quit() })

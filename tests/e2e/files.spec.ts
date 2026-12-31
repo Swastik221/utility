@@ -6,7 +6,7 @@ import { blit, png } from '../../scripts/png.mts'
 import { drawFace, FH, FW, restState } from '../../src/renderer/art/face.ts'
 import { act, launch, nav, onboard, state, type Run } from './app'
 
-const box = mkdtempSync(join(tmpdir(), 'mascot-files-'))
+const box = mkdtempSync(join(tmpdir(), 'stokewick-files-'))
 /** A stand-in photo: a drawn portrait on a soft background. */
 const photo = join(box, 'photo.png')
 { const W = 900, H = 1100, px = new Uint8Array(W * H * 4); for (let i = 0; i < W * H; i++) { const y = Math.floor(i / W); px.set([150 + y / 20, 160, 175 - y / 30, 255], i * 4) } const f = new Uint8ClampedArray(FW * FH * 4); drawFace('emperor', restState(), f); blit(px, W, f, FW, FH, 130, 200, 10); writeFileSync(photo, png(W, H, px)) }
@@ -61,7 +61,7 @@ test('backs up, erases everything, and restores it', async () => {
   for (const f of readdirSync(r.dir).filter(f => /^state/.test(f))) expect(readFileSync(join(r.dir, f), 'utf8')).not.toContain('Keep me')
   await onboard(r, 'larpers'); await nav(p, 'Settings')
   const junk = join(box, 'junk.json')
-  for (const bad of ['{', '{"app":"mascot"}', '{"app":"mascot","state":{"version":1},"journal":[]}', '[]']) { writeFileSync(junk, bad); await answerDialogs(r, junk, null); expect(await p.evaluate(() => window.mascot.command({ type: 'data.import' }))).toMatchObject({ ok: false }) }
+  for (const bad of ['{', '{"app":"stokewick"}', '{"app":"stokewick","state":{"version":1},"journal":[]}', '[]']) { writeFileSync(junk, bad); await answerDialogs(r, junk, null); expect(await p.evaluate(() => window.mascot.command({ type: 'data.import' }))).toMatchObject({ ok: false }) }
   await answerDialogs(r, file, null); await p.getByRole('button', { name: 'Restore a backup' }).click()
   await expect.poll(async () => (await state(p)).tasks.map(t => t.title)).toEqual(['Keep me'])
   expect((await state(p)).journal[0]!.text).toBe('dear diary')

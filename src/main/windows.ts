@@ -6,9 +6,9 @@ import { mediaDir } from './store'
 
 const mac = process.platform === 'darwin'
 /** Automated tests run in windows that cannot be seen or clicked. Ignored in the packaged app. */
-const ghost = !app.isPackaged && process.env.MASCOT_TEST === '1'
+const ghost = !app.isPackaged && process.env.STOKEWICK_TEST === '1'
 const devUrl = !app.isPackaged ? process.env.ELECTRON_RENDERER_URL : undefined
-const ORIGIN = devUrl ? new URL(devUrl).origin : 'app://mascot'
+const ORIGIN = devUrl ? new URL(devUrl).origin : 'app://stokewick'
 const roles = new Map<number, Role>()
 export const roleOf = (wc: WebContents): Role | null => roles.get(wc.id) ?? null
 
@@ -26,7 +26,7 @@ export const lockDown = (): void => {
   protocol.handle('app', async req => {
     try {
       const url = new URL(req.url)
-      if (req.method !== 'GET' || url.host !== 'mascot') return gone()
+      if (req.method !== 'GET' || url.host !== 'stokewick') return gone()
       const path = decodeURIComponent(url.pathname)
       const media = /^\/media\/(shots|images)\/([a-z0-9-]{1,64}\.png)$/.exec(path)
       if (media) return respond(await readFile(join(mediaDir(media[1] as 'shots' | 'images'), media[2]!)), 'image/png')
@@ -93,7 +93,7 @@ export const makeMain = (theme: 'larpers' | 'nerds'): BrowserWindow => {
   const area = screen.getPrimaryDisplay().workAreaSize
   const dark = theme === 'larpers'
   return create('main', {
-    width: Math.min(1240, area.width - 40), height: Math.min(820, area.height - 40), minWidth: 820, minHeight: 560, title: 'Mascot',
+    width: Math.min(1240, area.width - 40), height: Math.min(820, area.height - 40), minWidth: 820, minHeight: 560, title: 'Stokewick',
     backgroundColor: dark ? '#0b0a0a' : '#f7f7f4', titleBarStyle: 'hidden', trafficLightPosition: { x: 18, y: 18 },
     ...(!mac && { titleBarOverlay: overlay(theme) })
   })
