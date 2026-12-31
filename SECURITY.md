@@ -1,6 +1,6 @@
 # Security and privacy
 
-Report a problem privately through [GitHub security advisories](https://github.com/Swastik221/utility/security/advisories/new).
+Report a problem at https://github.com/Swastik221/stoic-releases/issues. Please do not include private details there.
 
 ## What protects you
 

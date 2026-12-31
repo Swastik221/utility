@@ -48,7 +48,7 @@ export const Journal = () => {
   const tags = Object.entries(recent.flatMap(e => e.tags).reduce<Record<string, number>>((n, t) => ({ ...n, [t]: (n[t] ?? 0) + 1 }), {})).sort((a, b) => b[1] - a[1]).slice(0, 6)
   const step = (n: number) => { const d = fromKey(first); d.setMonth(d.getMonth() + n); setMonth(dayKey(d).slice(0, 7)) }
   return <div className="page tall">
-    <Head title="Journal" sub="Encrypted on this computer. Nobody else can read it."><Btn onClick={() => setDay(today)}>Today</Btn>{s.hasPasscode && <Btn icon="lock" onClick={() => void command({ type: 'journal.lock' })}>Lock</Btn>}<Btn icon="save" onClick={() => void command({ type: 'journal.export' })}>Export</Btn></Head>
+    <Head title="Journal" sub="Encrypted on this computer, and for your eyes only."><Btn onClick={() => setDay(today)}>Today</Btn>{s.hasPasscode && <Btn icon="lock" onClick={() => void command({ type: 'journal.lock' })}>Lock</Btn>}<Btn icon="save" onClick={() => void command({ type: 'journal.export' })}>Export</Btn></Head>
     <div className="plan"><div className="scroll jr"><Entry key={day} day={day} today={today} /></div>
       <aside className="col scroll">
         <div className="row between"><strong>{fromKey(first).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}</strong><div className="row" style={{ gap: 0 }}><Btn k="bare sm" icon="left" aria-label="Previous month" onClick={() => step(-1)} /><Btn k="bare sm" icon="right" aria-label="Next month" onClick={() => step(1)} /></div></div>

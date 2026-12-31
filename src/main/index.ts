@@ -21,11 +21,12 @@ import { mediaDir, parseState, Store } from './store'
 import { lockDown, makeMain, makePanel, makeQuick, openLink, overlay, registerScheme, roleOf, trusted } from './windows'
 
 const mac = process.platform === 'darwin'
-const RELEASES = 'https://github.com/Swastik221/utility/releases'
+const RELEASES = 'https://github.com/Swastik221/stoic-releases/releases'
 // The test run never touches the real keychain. This switch is ignored in the packaged app.
 if (!app.isPackaged && process.env.STOIC_TEST) app.commandLine.appendSwitch('use-mock-keychain')
 
 app.setName('Stoic')
+app.setAboutPanelOptions({ applicationName: 'Stoic', copyright: '© 2026 Swastik', credits: 'Built by Swastik, with coffee' })
 app.setAppUserModelId('com.swastik221.stoic')
 app.enableSandbox()
 registerScheme()
@@ -502,7 +503,7 @@ function start(): void {
       case 'screen.permission': if (mac) await openScreenSettings(); return { ok: true }
       case 'update.check': {
         try {
-          const res = await fetch('https://api.github.com/repos/Swastik221/utility/releases/latest', { signal: AbortSignal.timeout(10_000), headers: { accept: 'application/vnd.github+json' } })
+          const res = await fetch('https://api.github.com/repos/Swastik221/stoic-releases/releases/latest', { signal: AbortSignal.timeout(10_000), headers: { accept: 'application/vnd.github+json' } })
           if (!res.ok) throw new Error()
           const { tag_name: tag } = z.object({ tag_name: z.string().regex(/^v\d+\.\d+\.\d+$/) }).parse(await res.json())
           const [a, b] = [tag.slice(1), app.getVersion()].map(v => v.split('.').map(Number)) as [number[], number[]]

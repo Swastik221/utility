@@ -264,6 +264,18 @@ describe('focus', () => {
     s = run(s, at(12, 5), { type: 'focus.stop' })
     expect(s.focusLog.at(-1)!.minutes).toBe(15)
   })
+  it('can be set to any length by typing, and stretched or cut while it runs', () => {
+    const s0 = withTask()
+    for (const [q, n] of [['focus', 25], ['focus 50', 50], ['focus for 1 hour', 60], ['start a 90 minute focus', 90], ['timer 10 min', 10], ['focus for 1h 15m', 75], ['set a timer for 3 minutes', 3]] as const) {
+      const r = answer(q, s0, at(9), uid)
+      expect(r.actions[0], q).toMatchObject({ type: 'focus.start', kind: 'focus', minutes: n })
+    }
+    let s = run(s0, at(9), { type: 'focus.start', kind: 'focus', minutes: 25, taskId: null })
+    s = run(s, at(9, 10), { type: 'focus.adjust', minutes: 5 }); expect(s.focus!.minutes).toBe(30)
+    s = run(s, at(9, 10), { type: 'focus.adjust', minutes: -60 }); expect(focusLeft(s.focus!, at(9, 10))).toBe(60_000)
+    s = run(s, at(9, 10), { type: 'focus.adjust', minutes: 240 }, { type: 'focus.adjust', minutes: 240 }, { type: 'focus.adjust', minutes: 240 }); expect(s.focus!.minutes).toBe(480)
+    expect(() => Persisted.parse(strip(s))).not.toThrow()
+  })
   it('survives the clock moving backwards while paused', () => {
     let s = run(core(), at(9), { type: 'focus.start', kind: 'focus', minutes: 25, taskId: null }, { type: 'focus.pause' })
     s = run(s, at(8), { type: 'focus.resume' })

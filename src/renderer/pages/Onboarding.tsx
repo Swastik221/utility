@@ -1,11 +1,23 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { MascotId, Settings } from '@shared/schema'
 import { STARTER_INFO, STARTERS, type Starter } from '@shared/starters'
 import { CHARACTERS } from '@shared/voice'
 import { act } from '../ui/bridge'
 import { Cover } from '../ui/Cover'
+import { drawFigure } from '../art/figure'
 import { Btn, Field, TimeInput, Toggle } from '../ui/kit'
 import { Mascot } from '../ui/Mascot'
+
+/** One huge figure behind the light world's cast. */
+const Figures = () => {
+  const ref = useRef<HTMLCanvasElement>(null)
+  useEffect(() => {
+    const c = ref.current!, ro = new ResizeObserver(([e]) => { const w = Math.round(e!.contentRect.width), h = Math.round(e!.contentRect.height), k = Math.min(2, devicePixelRatio || 1); if (!w || !h) return; c.width = w * k; c.height = h * k; const g = c.getContext('2d')!; g.setTransform(k, 0, 0, k, 0, 0); drawFigure(g, 0, w, h, 1, { x: w * 0.5, y: h * 0.42, r: Math.min(w, h) * 0.62 }) })
+    ro.observe(c.parentElement!)
+    return () => ro.disconnect()
+  }, [])
+  return <canvas ref={ref} aria-hidden style={{ width: '100%', height: '100%', display: 'block' }} />
+}
 
 export const Onboarding = () => {
   const [step, setStep] = useState(0)
@@ -24,6 +36,7 @@ export const Onboarding = () => {
       <h1>LARPERS</h1><p>Dark room, one ember. For days that need intensity.</p>
     </button>
     <button type="button" className="side light" data-theme="nerds" onClick={() => choose('nerds')}>
+      <div className="scene"><Figures /></div>
       <div className="faces">{(['cat', 'inky', 'bunny'] as const).map((id, i) => <Mascot key={id} id={id} size={i === 1 ? 176 : 124} follow />)}</div>
       <h1>NERDS</h1><p>Clear desk, sharp pencils. For days that need calm.</p>
     </button>

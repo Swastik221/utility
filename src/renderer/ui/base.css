@@ -1,5 +1,6 @@
 @import '@fontsource-variable/inter/index.css';
 @import '@fontsource/jetbrains-mono/400.css';
+@import '@fontsource-variable/recursive/casl.css';
 /* Pixelify's own numbers are hard to tell apart, so numbers come from a clearer pixel face. */
 @font-face { font-family: 'Pixel'; src: url('@fontsource/pixelify-sans/files/pixelify-sans-latin-500-normal.woff2') format('woff2'); font-weight: 400 700; }
 @font-face { font-family: 'Pixel'; src: url('@fontsource/jersey-10/files/jersey-10-latin-400-normal.woff2') format('woff2'); font-weight: 400 700; size-adjust: 128%; unicode-range: U+0030-0039, U+003A, U+002B; }
@@ -10,13 +11,13 @@
   --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px;
   --quick: 140ms; --out: cubic-bezier(.2, .8, .3, 1);
 }
-/* NERDS: a clear desk. Paper, hairlines, one calm violet. */
+/* NERDS: an engineer's notebook. Graph paper, index cards, keycaps and a highlighter. */
 :root, [data-theme='nerds'] {
-  color-scheme: light; --display: var(--sans);
-  --bg: #f7f7f4; --panel: #fff; --raise: #fff; --sunk: #efefeb; --line: #e3e3dd; --line2: #cfcfc7;
-  --ink: #1f2328; --soft: #5b6167; --faint: #666c72; --hot: #5346c0; --hot2: #463aa8; --on-hot: #fff; --tint: #eeecfb; --good: #2d6e3e; --bad: #b3261e;
-  --work: #dcd8f7; --study: #d5e6f5; --meal: #f6e6c8; --workout: #f8d9cd; --break: #e4eedb; --personal: #ebe6dd; --journal: #f3dbe5; --sleep: #dfe2e6; --task: #fff; --meeting: #d3ece8;
-  --r: 10px; --rs: 7px; --shadow: 0 1px 2px #0000000a, 0 6px 20px #0000000d; --lift: 0 10px 34px #0000002b;
+  color-scheme: light; --display: 'Recursive Variable', var(--sans);
+  --bg: #fbfbf7; --panel: #fff; --raise: #fff; --sunk: #eef1f6; --line: #d7e2f0; --line2: #b9c3d4;
+  --ink: #171b34; --soft: #515873; --faint: #626985; --hot: #5346c0; --hot2: #4035a3; --on-hot: #fff; --tint: #ece9fd; --good: #0b7a53; --bad: #b42318; --mark: #ffe066; --rule: #ff8f7a;
+  --work: #cfc6fb; --study: #a9d2fb; --meal: #ffe08a; --workout: #ffb8a3; --break: #b6e8cd; --personal: #e3dccb; --journal: #fbc3dc; --sleep: #ccd3e2; --task: #fff; --meeting: #8fdccb;
+  --r: 9px; --rs: 7px; --shadow: 0 1px 0 #171b3414, 0 5px 16px #171b340d; --lift: 0 14px 40px #171b3433;
 }
 /* LARPERS: a dark room, one ember. Hard edges, rules instead of boxes, pixel headlines. */
 [data-theme='larpers'] {
@@ -70,4 +71,9 @@ dialog { border: 0; padding: 0; color: inherit; background: var(--raise); border
 .float { background: var(--raise); border: 1px solid var(--line2); border-radius: calc(var(--r) * 1.2); box-shadow: 0 8px 26px #0000003d; }
 [data-motion='reduced'] *, [data-motion='reduced'] ::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
 @media (prefers-reduced-motion: reduce) { *, ::after { transition: none !important; animation: none !important; } }
+/* The notebook's own details */
+[data-theme='nerds'] :is(h1, h2, .herot, .huge, .brand, .madeby, .picknum input, .stats dd) { font-variation-settings: 'CASL' 1; } [data-theme='nerds'] h1 { font-weight: 800; letter-spacing: -.03em; } [data-theme='nerds'] h2 { font-weight: 750; font-size: 17px; letter-spacing: -.01em; }
+[data-theme='nerds'] .b:not(.bare) { border-color: var(--line2); border-bottom-width: 3px; transition: translate 80ms, border-width 80ms, background var(--quick); } [data-theme='nerds'] .b:not(.hot):hover { background: #f4f6fb; } [data-theme='nerds'] .b:active { transform: none; translate: 0 2px; border-bottom-width: 1px; }
+[data-theme='nerds'] .b.hot:not(.bare) { border-color: #362c94; } [data-theme='nerds'] .b.hot:hover { background: #5f51d0; border-color: #362c94; } [data-theme='nerds'] .b.bare:hover { background: var(--sunk); } [data-theme='nerds'] .b:not(.x):is([aria-pressed='true'], [aria-selected='true']) { background: var(--mark); border-color: #d9a900; }
+[data-theme='nerds'] .tag { background: #e8edf6; } [data-theme='nerds'] kbd { border-bottom-width: 3px; background: #fff; }
 @media (prefers-contrast: more) { :root { --soft: var(--ink); --faint: var(--ink); --line: var(--ink); --line2: var(--ink); } }

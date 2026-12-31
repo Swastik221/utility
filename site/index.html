@@ -5,7 +5,7 @@
 <title>Stoic, a daily planner with a companion on your screen</title>
 <meta name="description" content="A daily planner for Mac and Windows with a companion that lives on your screen, keeps your place, and gets you to start. Timetable, tasks, gym, journal and screenshots. Works offline.">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; base-uri 'none'; form-action 'none'">
-<meta property="og:title" content="The planner for people who refuse to be average"><meta property="og:description" content="A daily planner with a companion on your screen. For Mac and Windows."><meta property="og:image" content="https://swastik221.github.io/utility/og.png"><meta property="og:type" content="website"><meta name="twitter:card" content="summary_large_image">
+<meta property="og:title" content="The planner for people who refuse to be average"><meta property="og:description" content="A daily planner with a companion on your screen. For Mac and Windows."><meta property="og:image" content="%SITE%/og.png"><meta property="og:type" content="website"><meta name="twitter:card" content="summary_large_image">
 <link rel="icon" type="image/png" href="./icon.png"><link rel="stylesheet" href="./style.css">
 </head>
 <body>
@@ -18,8 +18,8 @@
   <div class="herotext">
     <h1><span>The planner for people who refuse to be average.</span></h1>
     <p><span>Someone who lives on your screen, holds your whole day, and gets you to start.</span></p>
-    <div class="get"><a class="btn hot" data-dl="mac" href="https://github.com/Swastik221/utility/releases/latest/download/Stoic-mac-arm64.dmg">Download for Mac</a><a class="btn" data-dl="win" href="https://github.com/Swastik221/utility/releases/latest/download/Stoic-windows-setup.exe">Download for Windows</a></div>
-    <p class="fine"><span>Free download. Works offline. No account. <a href="#download">Intel Mac and other details</a></span></p>
+    <div class="get"><a class="btn hot" data-dl="mac" href="https://github.com/Swastik221/stoic-releases/releases/latest/download/Stoic-mac-arm64.dmg">Download for Mac</a><a class="btn" data-dl="win" href="https://github.com/Swastik221/stoic-releases/releases/latest/download/Stoic-windows-setup.exe">Download for Windows</a></div>
+    <p class="fine"><span>Free. Works offline. No account. <a href="#download">Intel Mac and other details</a></span></p>
   </div>
   <div class="talk">
     <p class="bubble" id="said" role="status">Talk to me. I am real.</p>
@@ -37,6 +37,11 @@
   <div class="timer" aria-label="Try the two minute start"><p id="clock" role="timer">2:00</p><p id="clockt">Write the first sentence</p><button class="btn hot" id="go" type="button">Just 2 minutes</button></div>
 </div></section>
 
+<section class="band worlds"><div class="in">
+  <h2>Two worlds. Something new in each, every day.</h2>
+  <div class="two plates"><figure><canvas id="w1" role="img" aria-label="A dithered landscape under a red sun"></canvas><figcaption><strong>LARPERS</strong> A dark room and one ember. A new dithered place each morning.</figcaption></figure><figure><canvas id="w2" role="img" aria-label="A mathematical figure on graph paper"></canvas><figcaption><strong>NERDS</strong> <span id="fname"></span></figcaption></figure></div>
+</div></section>
+
 <section class="band"><div class="in">
   <h2>Your whole day, not only your work.</h2>
   <div class="tabs" role="tablist" aria-label="Screens of the app"><button role="tab" id="t0" aria-controls="shot" aria-selected="true" data-shot="today">Today</button><button role="tab" id="t1" aria-controls="shot" aria-selected="false" tabindex="-1" data-shot="planner">Planner</button><button role="tab" id="t2" aria-controls="shot" aria-selected="false" tabindex="-1" data-shot="workout">Workout</button><button role="tab" id="t3" aria-controls="shot" aria-selected="false" tabindex="-1" data-shot="journal">Journal</button></div>
@@ -45,33 +50,33 @@
 
 <section class="band cast"><div class="in">
   <h2>Pick who keeps you company.</h2>
-  <p class="lead">Choose one and they will follow you down this page. In the app they float over everything else you do.</p>
+  <p class="lead">Choose one and they will follow you down this page. In the app they float over everything else you do. Click them and your day fans out around them.</p>
   <div class="grid" id="cast"></div>
-  <div class="own"><div><h3>Or bring your own hero</h3><p>Any photo becomes a living pixel face. Try it here. The picture never leaves your browser.</p><label class="btn" for="photo">Choose a photo</label><input class="vh" id="photo" type="file" accept="image/*"></div><div id="own" class="ownface"></div></div>
+  <div class="own"><div><h3>Or bring your own hero</h3><p>Any photo becomes a living pixel face. Try it here. The picture never leaves your browser.</p><label class="btn" for="photo">Choose a photo</label><input class="vh" id="photo" type="file" accept="image/*"></div><div id="own" class="ownface"><span class="fine">Your photo here</span></div></div>
 </div></section>
 
 <section class="band"><div class="in">
   <h2>Small tools, one click away.</h2>
-  <dl class="tools"><div><dt>Screenshots</dt><dd>Grab an area, a window or the screen. It is copied, saved, searchable, and attached to what you are working on.</dd></div><div><dt>Notes</dt><dd>One shortcut, one line, gone from your head.</dd></div><div><dt>Focus timer</dt><dd>Counts down on your task. Your companion goes quiet, then tells you to breathe.</dd></div><div><dt>Clipboard history</dt><dd>Off until you ask for it. Passwords and card numbers are skipped.</dd></div><div><dt>Meetings</dt><dd>Paste your private Google, Outlook or iCloud calendar link. You get a nudge five minutes before, with a Join button.</dd></div><div><dt>Water, food, sleep</dt><dd>Gentle, normal or strict. Never more than one soft reminder every half hour.</dd></div></dl>
+  <dl class="tools"><div><dt>Screenshots</dt><dd>Grab an area, a window or the screen. It is copied, saved, searchable, and attached to what you are working on.</dd></div><div><dt>Notes</dt><dd>One shortcut, one line, gone from your head.</dd></div><div><dt>Focus timer</dt><dd>Any length, from one minute to four hours. Turn the ring around your mascot to set it, and rest your pointer on them to see what is left.</dd></div><div><dt>Clipboard history</dt><dd>Off until you ask for it. Passwords and card numbers are skipped.</dd></div><div><dt>Meetings</dt><dd>Paste your private Google, Outlook or iCloud calendar link. You get a nudge five minutes before, with a Join button.</dd></div><div><dt>Close the day</dt><dd>Two minutes at night: see what you did, send the rest somewhere, and decide what tomorrow starts with.</dd></div><div><dt>Water, food, sleep</dt><dd>Gentle, normal or strict. Never more than one soft reminder every half hour.</dd></div></dl>
 </div></section>
 
 <section class="band private"><div class="in two">
   <h2>It watches your back, not your screen.</h2>
-  <ul><li>Everything stays on your computer. There is no account and no server.</li><li>Your journal is encrypted, with an optional passcode.</li><li>It never reads your screen or tracks which apps you use.</li><li>It goes online for two things only: the calendar you connect, and an update check when you press the button.</li><li>The code is open, so you can check all of this. <a href="https://github.com/Swastik221/utility">Read it on GitHub</a></li></ul>
+  <ul><li>Everything stays on your computer. There is no account and no server.</li><li>Your journal is encrypted, with an optional passcode.</li><li>It never reads your screen or tracks which apps you use.</li><li>It goes online only when you connect a calendar, join a meeting or press Check for updates. On Windows, the spelling checker may also download a dictionary.</li></ul>
 </div></section>
 
 <section class="band get2" id="download"><div class="in">
   <h2>Download Stoic</h2>
   <div class="two cards">
-    <article><h3>Mac</h3><p>macOS 13 or later</p><a class="btn hot" href="https://github.com/Swastik221/utility/releases/latest/download/Stoic-mac-arm64.dmg">Apple chip (M1 or newer)</a><a class="btn" href="https://github.com/Swastik221/utility/releases/latest/download/Stoic-mac-x64.dmg">Intel Mac</a>
+    <article><h3>Mac</h3><p>macOS 13 or later</p><a class="btn hot" href="https://github.com/Swastik221/stoic-releases/releases/latest/download/Stoic-mac-arm64.dmg">Apple chip (M1 or newer)</a><a class="btn" href="https://github.com/Swastik221/stoic-releases/releases/latest/download/Stoic-mac-x64.dmg">Intel Mac</a>
       <details><summary>Opening it the first time</summary><p>Stoic is new and not yet registered with Apple, so your Mac will stop it once.</p><ol><li>Open the download and drag Stoic into Applications.</li><li>Open Stoic. When your Mac says it could not verify it, choose Done.</li><li>Open System Settings, then Privacy and Security. Scroll down and choose Open Anyway.</li></ol></details></article>
-    <article><h3>Windows</h3><p>Windows 10 or 11, 64-bit</p><a class="btn hot" href="https://github.com/Swastik221/utility/releases/latest/download/Stoic-windows-setup.exe">Windows installer</a>
+    <article><h3>Windows</h3><p>Windows 10 or 11, 64-bit</p><a class="btn hot" href="https://github.com/Swastik221/stoic-releases/releases/latest/download/Stoic-windows-setup.exe">Windows installer</a>
       <details><summary>Opening it the first time</summary><p>Stoic is new and not yet registered with Microsoft, so Windows may show a blue warning.</p><ol><li>Open the download.</li><li>If you see "Windows protected your PC", choose More info, then Run anyway.</li></ol></details></article>
   </div>
-  <p class="fine">Want to be sure your download is genuine? Compare it with the <a href="https://github.com/Swastik221/utility/releases/latest/download/SHA256SUMS.txt">published checksums</a>. You can see every version on the <a href="https://github.com/Swastik221/utility/releases">releases page</a>.</p>
+  <p class="fine">Want to be sure your download is genuine? Compare it with the <a href="https://github.com/Swastik221/stoic-releases/releases/latest/download/SHA256SUMS.txt">published checksums</a>. You can see every version on the <a href="https://github.com/Swastik221/stoic-releases/releases">releases page</a>.</p>
 </div></section>
 </main>
-<footer class="band"><div class="in"><p>Stoic is open source under the Apache 2.0 licence. <a href="https://github.com/Swastik221/utility/issues">Report a problem</a></p><p class="fine">The historical characters are original drawings inspired by people from history. They are not endorsements.</p></div></footer>
+<footer class="band"><div class="in"><p class="made"><svg id="cup" viewBox="0 0 11 12" width="40" height="44" shape-rendering="crispEdges" aria-hidden="true"></svg> Built by Swastik, with coffee</p><p class="fine">© 2026 Swastik. All rights reserved. <a href="https://github.com/Swastik221/stoic-releases/issues">Report a problem</a> · <a href="./licences.txt">Open-source licences</a></p><p class="fine">The historical characters are original drawings inspired by people from history. They are not endorsements.</p></div></footer>
 <div id="friend" aria-hidden="true"></div>
 <script type="module" src="./main.ts"></script>
 </body></html>

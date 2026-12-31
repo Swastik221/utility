@@ -1,10 +1,9 @@
 name: Build and test
+# Starts only when asked, to save the build minutes a private repository gets.
 on:
-  push: { branches: [main, app-v1], tags: ['v*'] }
-  pull_request:
   workflow_dispatch:
 permissions: { contents: read }
-concurrency: { group: "build-${{ github.ref }}", cancel-in-progress: "${{ !startsWith(github.ref, 'refs/tags/') }}" }
+concurrency: { group: "build-${{ github.ref }}", cancel-in-progress: true }
 jobs:
   test:
     strategy: { fail-fast: false, matrix: { os: [macos-latest, windows-latest], part: [use, mascot, safety, shots, system, files] } }
@@ -67,16 +66,3 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with: { name: "photos-${{ matrix.os }}", path: "smoke-*.png", if-no-files-found: ignore, retention-days: 14 }
-  release:
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: [test, package]
-    runs-on: ubuntu-latest
-    permissions: { contents: write }
-    steps:
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        with: { pattern: installers-*, merge-multiple: true, path: all }
-      - run: |
-          mkdir out && find all -name 'Stoic-*.dmg' -o -name 'Stoic-*.exe' | xargs -I{} cp {} out/
-          cd out && sha256sum Stoic-* > SHA256SUMS.txt && cat SHA256SUMS.txt && test "$(ls Stoic-* | wc -l)" = 3
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "Stoic ${GITHUB_REF_NAME#v}" --generate-notes ./*
-        env: { GH_TOKEN: "${{ github.token }}" }

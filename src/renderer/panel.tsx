@@ -46,21 +46,23 @@ const Actions = ({ s, a, now }: { s: AppState; a: Anchor; now: number }) => {
   const v = s.settings.theme, set = s.settings, t = activeTask(s), f = s.focus, run = running(s, now)
   const todo = inOrder(tasksFor(s, dayKey(now)).filter(x => !x.doneAt)), next = todo.find(x => x !== t)
   const [out, setOut] = useState(false), [spin, setSpin] = useState(0), [held, setHeld] = useState(false)
-  const [hint, setHint] = useState(''), [said, setSaid] = useState(''), [typing, setTyping] = useState<'ask' | 'note' | null>(null), [text, setText] = useState('')
+  const [hint, setHint] = useState(''), [said, setSaid] = useState(''), [typing, setTyping] = useState<'ask' | 'note' | 'dial' | null>(null), [mins, setMins] = useState(s.settings.focusMinutes), [text, setText] = useState('')
   const input = useRef<HTMLInputElement>(null), grab = useRef<{ angle: number; spin: number; last: number; at: number; speed: number } | null>(null), wheel = useRef(0), tabbed = useRef(false)
   const reduced = useReduced()
   const shut = () => void command({ type: 'panel.close' })
   const does = (x: unknown, then = '') => { void bridge.act(x).then(r => { if (!r.ok) setSaid(r.message ?? 'That did not work.') }); if (then) setSaid(then); else shut() }
+  const start = (minutes: number) => { void bridge.act({ type: 'focus.start', kind: 'focus', minutes, taskId: t?.id ?? next?.id ?? null }); shut() }
+  const turn = (d: number) => setMins(x => Math.min(240, Math.max(1, d > 0 ? (x < 5 ? x + 1 : Math.floor(x / 5) * 5 + 5) : x <= 5 ? x - 1 : Math.ceil(x / 5) * 5 - 5)))
   const write = (k: 'ask' | 'note', first = '') => { setTyping(k); setText(first); setSaid(''); setHint(''); setSpin(0) }
   useEffect(() => { const id = requestAnimationFrame(() => requestAnimationFrame(() => setOut(true))); return () => cancelAnimationFrame(id) }, [])
   useEffect(() => { input.current?.focus() }, [typing])
 
-  const focusMin = `Focus for ${set.focusMinutes} min`
+  const dial = { icon: 'timer', label: 'Set a focus timer', go: () => { setMins(set.focusMinutes); setTyping('dial'); setSaid(''); setHint('') } }
   const moves: Move[] = [
-    ...(f?.kind === 'break' ? [{ icon: 'play', label: "I'm back", go: () => does({ type: 'focus.stop' }) }, { icon: 'timer', label: focusMin, go: () => does({ type: 'focus.start', kind: 'focus', minutes: set.focusMinutes, taskId: t?.id ?? null }) }]
-      : t ? [{ icon: 'check', label: 'Done', go: () => does({ type: 'task.done', id: t.id, done: true }, next ? pick(v, `Done. Next: ${next.title}.`, `Lovely. ${next.title} is next.`) : pick(v, 'That was the last one. Respect.', 'All done. Lovely work.')) }, f ? { icon: f.pausedAt ? 'play' : 'pause', label: f.pausedAt ? 'Resume' : 'Pause', go: () => does({ type: f.pausedAt ? 'focus.resume' : 'focus.pause' }, f.pausedAt ? pick(v, 'Go.', 'Off we go.') : 'Paused.') } : { icon: 'timer', label: focusMin, go: () => does({ type: 'focus.start', kind: 'focus', minutes: set.focusMinutes, taskId: t.id }) }]
+    ...(f?.kind === 'break' ? [{ icon: 'play', label: "I'm back", go: () => does({ type: 'focus.stop' }) }, dial]
+      : t ? [{ icon: 'check', label: 'Done', go: () => does({ type: 'task.done', id: t.id, done: true }, next ? pick(v, `Done. Next: ${next.title}.`, `Lovely. ${next.title} is next.`) : pick(v, 'That was the last one. Respect.', 'All done. Lovely work.')) }, f ? { icon: f.pausedAt ? 'play' : 'pause', label: f.pausedAt ? 'Resume' : 'Pause', go: () => does({ type: f.pausedAt ? 'focus.resume' : 'focus.pause' }, f.pausedAt ? pick(v, 'Go.', 'Off we go.') : 'Paused.') } : dial]
         : f ? [{ icon: f.pausedAt ? 'play' : 'pause', label: f.pausedAt ? 'Resume' : 'Pause', go: () => does({ type: f.pausedAt ? 'focus.resume' : 'focus.pause' }, f.pausedAt ? pick(v, 'Go.', 'Off we go.') : 'Paused.') }, { icon: 'stop', label: 'End the timer', go: () => does({ type: 'focus.stop' }) }]
-        : [{ icon: 'play', label: next ? `Just 2 minutes of "${next.title}"` : 'Just 2 minutes', go: () => (next ? does({ type: 'focus.start', kind: 'tiny', minutes: 2, taskId: next.id }) : write('ask')) }, { icon: 'timer', label: focusMin, go: () => does({ type: 'focus.start', kind: 'focus', minutes: set.focusMinutes, taskId: next?.id ?? null }) }]),
+        : [{ icon: 'play', label: next ? `Just 2 minutes of "${next.title}"` : 'Just 2 minutes', go: () => (next ? does({ type: 'focus.start', kind: 'tiny', minutes: 2, taskId: next.id }) : write('ask')) }, dial]),
     { icon: 'chat', label: 'Ask or add', go: () => write('ask') },
     { icon: 'camera', label: 'Take a screenshot', go: () => void command({ type: 'capture', mode: 'area' }) },
     { icon: 'note', label: 'Write a note', go: () => write('note') },
@@ -78,6 +80,7 @@ const Actions = ({ s, a, now }: { s: AppState; a: Anchor; now: number }) => {
     const k = (e: KeyboardEvent) => {
       tabbed.current = e.key === 'Tab'
       if (e.key === 'Escape') { if (typing) { setTyping(null); setSaid('') } else shut(); return }
+      if (typing === 'dial') { if (e.key === 'ArrowUp' || e.key === 'ArrowRight') { e.preventDefault(); turn(1) } if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') { e.preventDefault(); turn(-1) } if (e.key === 'Enter' && (document.activeElement?.tagName !== 'BUTTON')) start(mins); return }
       if (typing) return
       if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { e.preventDefault(); setSpin(x => Math.round(x) + 1) }
       else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { e.preventDefault(); setSpin(x => Math.round(x) - 1) }
@@ -99,7 +102,9 @@ const Actions = ({ s, a, now }: { s: AppState; a: Anchor; now: number }) => {
   }
   const plan = forecast(s, now), reach = ringRadius(a) + 40, r = ringRadius(a)
   return <>
-    {run && <Ring a={a} part={run.part} />}
+    {typing === 'dial' ? <Ring a={a} part={mins / 60} /> : run && <Ring a={a} part={run.part} />}
+    {typing === 'dial' && <svg className="track dial" data-solid width={innerWidth} height={innerHeight} aria-hidden><circle cx={a.x} cy={a.y} r={a.size * 0.6 + 8} onWheel={e => { wheel.current += e.deltaY; if (Math.abs(wheel.current) > 26) { turn(-Math.sign(wheel.current)); wheel.current = 0 } }}
+      onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); grab.current = { angle: angle(e), spin: 0, last: 0, at: 0, speed: 0 } }} onPointerMove={e => { const g = grab.current; if (!g) return; let d = angle(e) - g.angle; if (d > 180) d -= 360; if (d < -180) d += 360; if (Math.abs(d) >= 15) { g.angle = angle(e); turn(Math.sign(d)) } }} onPointerUp={() => { grab.current = null }} /></svg>}
     {!typing && <svg className="track" data-solid width={innerWidth} height={innerHeight} aria-hidden>
       <circle cx={a.x} cy={a.y} r={r} onWheel={e => { wheel.current += e.deltaY + e.deltaX; if (Math.abs(wheel.current) > 36) { const d = Math.sign(wheel.current); wheel.current = 0; setSpin(x => Math.round(x) + d) } }}
         onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); grab.current = { angle: angle(e), spin, last: spin, at: performance.now(), speed: 0 }; setHeld(true) }}
@@ -108,8 +113,9 @@ const Actions = ({ s, a, now }: { s: AppState; a: Anchor; now: number }) => {
     <div className="spokes" data-held={held || undefined}>{moves.map((m, i) => { const p = out && !typing ? places[i]! : { x: a.x, y: a.y, show: false, far: 9 }; return <button key={m.label.startsWith('Just 2') ? 'start' : m.label} type="button" data-solid className="spoke" data-first={i === 0 || undefined} data-show={p.show || undefined} aria-label={m.label} tabIndex={typing ? -1 : 0}
       style={{ transform: `translate(${p.x - 24}px, ${p.y - 24}px) scale(${p.show ? 1 : 0.3})`, transitionDelay: held ? '0ms' : `${Math.min(4, p.far) * 26}ms` }} /* Only a pointer that really moves counts. A reopened window can still remember the old one. */ onPointerMove={() => setHint(m.label)} onPointerLeave={() => setHint('')} onFocus={() => { /* The system focuses the first button by itself when the window opens, which is not a choice */ if (tabbed.current) setHint(m.label); bring(i) }} onBlur={() => setHint('')} onClick={() => { setHint(''); m.go() }}
       onWheel={e => { wheel.current += e.deltaY + e.deltaX; if (Math.abs(wheel.current) > 36) { const d = Math.sign(wheel.current); wheel.current = 0; setSpin(x => Math.round(x) + d) } }}><i><Icon n={m.icon} size={21} /></i></button> })}</div>
-    <Words a={a} reach={typing ? a.size / 2 + 22 : reach} live>
-      {typing ? <>{said && <Line k="said">{said}</Line>}<form data-solid onSubmit={e => { e.preventDefault(); void send() }}><input ref={input} maxLength={typing === 'ask' ? 500 : 2000} aria-label={typing === 'ask' ? 'Ask or add' : 'Write a note'} placeholder={typing === 'ask' ? 'gym at 6, or what is left?' : t ? `Note for ${t.title}` : 'Write a note'} value={text} onChange={e => setText(e.target.value)} /></form></>
+    <Words a={a} reach={typing === 'dial' ? a.size * 0.6 + 62 : typing ? a.size / 2 + 22 : reach} live={typing !== 'dial'}>
+      {typing === 'dial' ? <><Line k="digits num">{mins >= 60 ? `${Math.floor(mins / 60)}:${String(mins % 60).padStart(2, '0')}` : mins}</Line><Line k="under">{mins >= 60 ? 'hours. ' : mins === 1 ? 'minute. ' : 'minutes. '}Scroll or turn the ring</Line>
+        <div className="dialhint"><button type="button" data-solid className="pill" aria-label="5 minutes less" onClick={() => turn(-1)}>−</button><button type="button" data-solid className="pill" aria-label="5 minutes more" onClick={() => turn(1)}>+</button><button type="button" data-solid className="pill" data-first onClick={() => start(mins)}>Start</button></div></> : typing ? <>{said && <Line k="said">{said}</Line>}<form data-solid onSubmit={e => { e.preventDefault(); void send() }}><input ref={input} maxLength={typing === 'ask' ? 500 : 2000} aria-label={typing === 'ask' ? 'Ask or add' : 'Write a note'} placeholder={typing === 'ask' ? 'gym at 6, or what is left?' : t ? `Note for ${t.title}` : 'Write a note'} value={text} onChange={e => setText(e.target.value)} /></form></>
         : hint ? <Line k="hint">{hint}</Line>
           : said ? <Line k="said">{said}</Line>
             : run ? <Clock r={run} />

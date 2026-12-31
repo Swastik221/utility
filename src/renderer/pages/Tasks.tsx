@@ -4,6 +4,7 @@ import { inOrder, leftovers } from '@shared/schedule'
 import type { Task } from '@shared/schema'
 import { addDays, clock, dayKey, duration, shortDate } from '@shared/time'
 import { act, bridge, command, uid, useDraft, useNow, useState$ } from '../ui/bridge'
+import { burst } from '../ui/burst'
 import { Btn, Field, Head, Icon, Modal, NumInput, Seg, TimeInput, Toggle } from '../ui/kit'
 
 export const dayName = (day: string | null, today: string): string => (day === null ? 'Someday' : day === today ? 'Today' : day === addDays(today, 1) ? 'Tomorrow' : day === addDays(today, -1) ? 'Yesterday' : shortDate(day))
@@ -50,7 +51,7 @@ export const Tasks = () => {
     const r = await bridge.act({ type: 'task.add', task: { title: p.title, minutes: p.minutes ?? 30, day, start: p.start, ...(p.priority && { priority: p.priority }), ...(p.repeat && { repeat: p.repeat }) } })
     if (r.ok) setText('')
   }
-  const Row = ({ t }: { t: Task }) => <li data-done={!!t.doneAt || undefined}><input type="checkbox" className="ck" aria-label={`Done: ${t.title}`} checked={!!t.doneAt} onChange={e => void act({ type: 'task.done', id: t.id, done: e.target.checked }, e.target.checked ? 'Done.' : undefined)} /><button type="button" className="tt cut" onClick={() => setOpen(t.id)}>{t.title}</button>
+  const Row = ({ t }: { t: Task }) => <li data-done={!!t.doneAt || undefined}><input type="checkbox" className="ck" aria-label={`Done: ${t.title}`} checked={!!t.doneAt} onChange={e => { if (e.target.checked) { const b = e.target.getBoundingClientRect(); burst(b.x + b.width / 2, b.y + b.height / 2) } void act({ type: 'task.done', id: t.id, done: e.target.checked }, e.target.checked ? 'Done.' : undefined) }} /><button type="button" className="tt cut" onClick={() => setOpen(t.id)}>{t.title}</button>
     {t.priority === 'high' && !t.doneAt && <span className="tag hotag">High</span>}{t.due && !t.doneAt && <span className="tag" data-late={t.due < today || undefined}>Due {dayName(t.due, today)}</span>}{t.repeat !== 'none' && <Icon n="refresh" size={13} />}{t.checklist.length > 0 && <span className="soft small num">{t.checklist.filter(c => c.done).length}/{t.checklist.length}</span>}
     <span className="soft small num">{view === 'today' ? '' : `${dayName(t.day, today)} `}{t.start !== null ? clock(t.start, h) : duration(t.minutes)}</span>
     {!t.doneAt && (t.day === today ? <Btn k="bare sm" onClick={() => void act({ type: 'task.patch', id: t.id, patch: { day: addDays(today, 1) } }, 'Moved to tomorrow.')}>Tomorrow</Btn> : <Btn k="bare sm" onClick={() => void act({ type: 'task.patch', id: t.id, patch: { day: today } }, 'Moved to today.')}>Today</Btn>)}</li>

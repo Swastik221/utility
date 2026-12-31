@@ -4,7 +4,7 @@ import type { Nudge } from './nudges'
 import type { Anchor } from './wheel'
 
 export type Role = 'main' | 'mascot' | 'panel' | 'quick' | 'capture'
-export const PAGES = ['today', 'planner', 'tasks', 'workout', 'journal', 'utilities', 'mascot', 'settings'] as const
+export const PAGES = ['today', 'planner', 'tasks', 'workout', 'journal', 'utilities', 'mascot', 'settings', 'close'] as const
 export type Page = (typeof PAGES)[number]
 
 /** Commands that are not state changes. Each is limited to the windows that need it. */

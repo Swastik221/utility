@@ -4,7 +4,7 @@ import { activeTask, blocksFor, forecast, inMeeting, leftovers, meetingsFor, ove
 import { clock, dayKey, duration, minutesOf } from './time'
 import { pick } from './voice'
 
-export interface NudgeButton { label: string; actions: Action[]; open?: 'journal' | 'workout' | 'today' | 'link' }
+export interface NudgeButton { label: string; actions: Action[]; open?: 'journal' | 'workout' | 'today' | 'close' | 'link' }
 export interface Nudge {
   kind: 'meeting' | 'block' | 'overrun' | 'checkin' | 'water' | 'break' | 'evening' | 'bedtime' | 'focus' | 'morning' | 'start'
   key: string
@@ -80,7 +80,7 @@ export const nextNudge = (s: Persisted & Pick<AppState, 'meetings'>, now: number
   const lastWork = blocksFor(s, today).filter(b => b.kind === 'work' || b.kind === 'study').at(-1)
   if (set.remind.evening && lastWork && minute >= lastWork.start + lastWork.length && open.length && !active && awake('evening') && !seen(`evening:${today}`)) return {
     kind: 'evening', key: `evening:${today}`, mood: 'rest', text: `${open.length === 1 ? 'One task is' : `${open.length} tasks are`} still open. ${pick(v, 'Finish one, or move them with a clear head.', 'Tomorrow is fine.')}`,
-    buttons: [{ label: 'Move to tomorrow', actions: open.map(t => ({ type: 'task.patch' as const, id: t.id, patch: { day: dayKey(now + 86_400_000) } })) }, later('evening', 'Not yet', 60), { label: 'Look', actions: [], open: 'today' }]
+    buttons: [{ label: 'Move to tomorrow', actions: open.map(t => ({ type: 'task.patch' as const, id: t.id, patch: { day: dayKey(now + 86_400_000) } })) }, { label: 'Close the day', actions: [], open: 'close' }, later('evening', 'Not yet', 60)]
   }
 
   if (now - care.lastNudge < GAP) return null
