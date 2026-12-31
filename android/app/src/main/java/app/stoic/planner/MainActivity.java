@@ -27,8 +27,11 @@ public class MainActivity extends BridgeActivity {
         });
     }
     @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); setIntent(i); take(i); StoicPlugin.news(); }
-    @Override public void onResume() { super.onResume(); visible = true; }
+    @Override public void onResume() { super.onResume(); visible = true; tell("here"); }
     @Override public void onPause() { visible = false; super.onPause(); }
+    @Override public void onStop() { tell("away"); super.onStop(); }
+    /** The page is told directly when it is in front and when it is not, because not every phone lets it notice by itself. */
+    private void tell(String what) { if (bridge != null && bridge.getWebView() != null) bridge.getWebView().evaluateJavascript("document.dispatchEvent(new CustomEvent('stoic:" + what + "'))", null); }
 
     /** Opened by a button, by the mascot, or by sharing something to Stoic from another app. */
     private void take(Intent i) {

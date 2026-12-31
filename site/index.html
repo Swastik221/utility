@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Stoic, a daily planner with a companion on your screen</title>
-<meta name="description" content="A daily planner for Mac and Windows with a companion that lives on your screen, keeps your place, and gets you to start. Timetable, tasks, gym, journal and screenshots. Works offline.">
+<meta name="description" content="A daily planner for Mac, Windows and Android with a companion that lives on your screen, keeps your place, and gets you to start. Timetable, tasks, gym, journal and screenshots. Works offline.">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; base-uri 'none'; form-action 'none'">
-<meta property="og:title" content="The planner for people who refuse to be average"><meta property="og:description" content="A daily planner with a companion on your screen. For Mac and Windows."><meta property="og:image" content="%SITE%/og.png"><meta property="og:type" content="website"><meta name="twitter:card" content="summary_large_image">
+<meta property="og:title" content="The planner for people who refuse to be average"><meta property="og:description" content="A daily planner with a companion on your screen. For Mac, Windows and Android."><meta property="og:image" content="%SITE%/og.png"><meta property="og:type" content="website"><meta name="twitter:card" content="summary_large_image">
 <link rel="icon" type="image/png" href="./icon.png"><link rel="stylesheet" href="./style.css">
 </head>
 <body>
@@ -18,7 +18,7 @@
   <div class="herotext">
     <h1><span>The planner for people who refuse to be average.</span></h1>
     <p><span>Someone who lives on your screen, holds your whole day, and gets you to start.</span></p>
-    <div class="get"><a class="btn hot" data-dl="mac" href="https://github.com/Swastik221/stoic-releases/releases/latest/download/Stoic-mac-arm64.dmg">Download for Mac</a><a class="btn" data-dl="win" href="https://github.com/Swastik221/stoic-releases/releases/latest/download/Stoic-windows-setup.exe">Download for Windows</a></div>
+    <div class="get"><a class="btn hot" data-dl="mac" href="https://github.com/Swastik221/stoic-releases/releases/latest/download/Stoic-mac-arm64.dmg">Download for Mac</a><a class="btn" data-dl="win" href="https://github.com/Swastik221/stoic-releases/releases/latest/download/Stoic-windows-setup.exe">Download for Windows</a><a class="btn" data-dl="android" href="https://github.com/Swastik221/stoic-releases/releases/latest/download/Stoic-android.apk">Download for Android</a></div>
     <p class="fine"><span>Free. Works offline. No account. <a href="#download">Intel Mac and other details</a></span></p>
   </div>
   <div class="talk">
@@ -48,6 +48,14 @@
   <figure id="shot" role="tabpanel" aria-labelledby="t0"><img id="shotimg" width="1240" height="820" src="./shots/larpers-today.png" alt="The Today page"><figcaption id="shotcap"></figcaption></figure>
 </div></section>
 
+<section class="band pocket"><div class="in two">
+  <div><h2>They come along on your phone.</h2>
+  <p>On Android, your companion floats over every other app, just like on your computer. Tap them to start a timer, finish a task or write a note. Drag them to the bottom to send them home.</p>
+  <p>Reminders arrive even when Stoic is closed, and stay quiet while you sleep. Share a screenshot or a line of text from any app, and it lands in your day. Made for phones and tablets.</p>
+  <p class="fine">Each device keeps its own plan. To move one across, save a backup on the first and restore it on the second.</p></div>
+  <div class="phones"><img src="./shots/phone-1.png" width="360" height="780" alt="A companion floating over the home screen of a phone, with actions fanned out beside them" loading="lazy"><img src="./shots/phone-2.png" width="360" height="780" alt="The Today page of Stoic on a phone" loading="lazy"></div>
+</div></section>
+
 <section class="band cast"><div class="in">
   <h2>Pick who keeps you company.</h2>
   <p class="lead">Choose one and they will follow you down this page. In the app they float over everything else you do. Click them and your day fans out around them.</p>
@@ -62,16 +70,18 @@
 
 <section class="band private"><div class="in two">
   <h2>It watches your back, not your screen.</h2>
-  <ul><li>Everything stays on your computer. There is no account and no server.</li><li>Your journal is encrypted, with an optional passcode.</li><li>It never reads your screen or tracks which apps you use.</li><li>It goes online only when you connect a calendar, join a meeting or press Check for updates. On Windows, the spelling checker may also download a dictionary.</li></ul>
+  <ul><li>Everything stays on your own device. There is no account and no server.</li><li>Your journal is encrypted, with an optional passcode.</li><li>It never reads your screen or tracks which apps you use.</li><li>It goes online only when you connect a calendar, join a meeting or press Check for updates. On Windows, the spelling checker may also download a dictionary.</li></ul>
 </div></section>
 
 <section class="band get2" id="download"><div class="in">
   <h2>Download Stoic</h2>
-  <div class="two cards">
+  <div class="cards">
     <article><h3>Mac</h3><p>macOS 13 or later</p><a class="btn hot" href="https://github.com/Swastik221/stoic-releases/releases/latest/download/Stoic-mac-arm64.dmg">Apple chip (M1 or newer)</a><a class="btn" href="https://github.com/Swastik221/stoic-releases/releases/latest/download/Stoic-mac-x64.dmg">Intel Mac</a>
       <details><summary>Opening it the first time</summary><p>Stoic is new and not yet registered with Apple, so your Mac will stop it once.</p><ol><li>Open the download and drag Stoic into Applications.</li><li>Open Stoic. When your Mac says it could not verify it, choose Done.</li><li>Open System Settings, then Privacy and Security. Scroll down and choose Open Anyway.</li></ol></details></article>
     <article><h3>Windows</h3><p>Windows 10 or 11, 64-bit</p><a class="btn hot" href="https://github.com/Swastik221/stoic-releases/releases/latest/download/Stoic-windows-setup.exe">Windows installer</a>
       <details><summary>Opening it the first time</summary><p>Stoic is new and not yet registered with Microsoft, so Windows may show a blue warning.</p><ol><li>Open the download.</li><li>If you see "Windows protected your PC", choose More info, then Run anyway.</li></ol></details></article>
+    <article id="android"><h3>Android</h3><p>Phones and tablets, Android 8 or later</p><a class="btn hot" href="https://github.com/Swastik221/stoic-releases/releases/latest/download/Stoic-android.apk">Android app</a>
+      <details><summary>Installing it</summary><p>Stoic is not in the Play Store yet, so your phone asks a few extra questions.</p><ol><li>Open this page on your phone, download the app, and open the download.</li><li>If your browser may not install apps yet, choose Settings, allow it, and go back.</li><li>If Play Protect asks, choose to install anyway.</li><li>To let your companion float, allow Stoic to appear over other apps. If your phone calls that restricted, open App info for Stoic, tap the three dots, and choose Allow restricted settings.</li></ol></details></article>
   </div>
   <p class="fine">Want to be sure your download is genuine? Compare it with the <a href="https://github.com/Swastik221/stoic-releases/releases/latest/download/SHA256SUMS.txt">published checksums</a>. You can see every version on the <a href="https://github.com/Swastik221/stoic-releases/releases">releases page</a>.</p>
 </div></section>

@@ -7,7 +7,7 @@ mkdirSync(out, { recursive: true })
 const raw = (...a: string[]) => execFileSync('adb', a, { maxBuffer: 1 << 28, timeout: 90_000 })
 const sh = (...a: string[]) => raw('shell', ...a).toString()
 const wait = (ms: number) => new Promise(r => setTimeout(r, ms))
-const until = async (what: string, f: () => boolean | Promise<boolean>, ms = 25_000) => { const end = Date.now() + ms; for (;;) { try { if (await f()) { console.log('ok  ', what); return } } catch { /* not yet */ } if (Date.now() > end) { shot('failed'); console.error(sh('logcat', '-d', '-t', '400').split('\n').filter(l => /stoic|capacitor|AndroidRuntime|chromium|FATAL/i.test(l)).slice(-70).join('\n')); throw new Error(`Timed out: ${what}`) } await wait(400) } }
+const until = async (what: string, f: () => boolean | Promise<boolean>, ms = 25_000) => { const end = Date.now() + ms; for (;;) { try { if (await f()) { console.log('ok  ', what); return } } catch { /* not yet */ } if (Date.now() > end) { throw new Error(`Timed out: ${what}`) } await wait(400) } }
 let n = 0, last = 'start'
 const shot = (name: string) => { last = name; console.log('shot', name); writeFileSync(`${out}/${String(++n).padStart(2, '0')}-${name}.png`, raw('exec-out', 'screencap', '-p')) }
 /** Where Stoic's floating windows are, from the window manager itself. */
@@ -15,6 +15,8 @@ const windows = () => { const l = [...sh('dumpsys', 'window', 'windows').matchAl
 const body = () => windows().sort((a, b) => a.w * a.h - b.w * b.h)[0]!
 const tap = (x: number, y: number) => sh('input', 'tap', String(Math.round(x)), String(Math.round(y)))
 const home = async () => { sh('input', 'keyevent', 'KEYCODE_HOME'); await wait(1500) }
+const diary = () => sh('logcat', '-d').split('\n').filter(l => /Stoic|Capacitor|AndroidRuntime|MascotService|app\.stoic\.planner|CONSOLE/.test(l) && !/chatty|PackageManager|dex2oat|ziparchive/i.test(l)).slice(-90).map(l => l.slice(0, 260)).join('\n')
+process.on('uncaughtException', e => { console.error('STOPPED after', last, '\n', e.message); try { shot('failed') } catch { /* no picture */ } try { console.error(sh('dumpsys', 'activity', 'services', PKG).slice(0, 1200)); console.error(diary()) } catch { /* no log */ } process.exit(1) })
 // Nothing here may hang for ever: say where it stopped, and stop
 setTimeout(() => { console.error('Stopped after 9 minutes, last step:', last); try { shot('stuck') } catch { /* no picture */ } process.exit(1) }, 9 * 60_000).unref()
 const [device] = await android.devices()

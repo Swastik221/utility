@@ -13,8 +13,11 @@ android {
     defaultConfig {
         applicationId "app.stoic.planner"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode 1
-        versionName "1.0.0"
+        // One version for every kind of device, taken from package.json
+        def v = new groovy.json.JsonSlurper().parse(file('../../package.json')).version
+        def n = v.tokenize('.')*.toInteger()
+        versionCode n[0] * 10000 + n[1] * 100 + n[2]
+        versionName v
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

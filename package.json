@@ -27,7 +27,8 @@
     "notices": "node scripts/notices.mjs",
     "android": "vite build --config vite.android.ts && cap sync android",
     "android:pages": "playwright test --config playwright.android.ts",
-    "android:icons": "node scripts/android-icons.mts"
+    "android:icons": "node scripts/android-icons.mts",
+    "android:release": "node scripts/android-release.mjs"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",

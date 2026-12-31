@@ -338,10 +338,12 @@ export const createHost = async (device: Device): Promise<Host> => {
   setInterval(() => { const f = core.focus, now = Date.now(); if (document.hidden || !f || f.pausedAt || now < f.startedAt + f.pausedFor + f.minutes * 60_000 + 4000) return; const n = focusEnded(core); act({ type: 'focus.stop' }, now); if (n && !core.settings.mascotOut) show(n) }, 1000)
   device.onSay(key => { const n = dues.find(d => d.nudge.key === key)?.nudge ?? (key.startsWith('focus:') ? focusEnded(core) : null); if (n) show(n); void drain() })
   device.onNews(() => void drain())
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden) { void settle().then(async () => { await flush(); await planNow(); if (passcode) void lockUp() }) }
-    else void drain().then(() => { broadcast(); replan(); if (calendarUrl && Date.now() - (calendar.checkedAt ?? 0) > 10 * 60_000) void refresh() })
-  })
+  // Android and the page can both report the same moment, so each is acted on once
+  let away = false
+  const leave = () => { if (away) return; away = true; void settle().then(async () => { await flush(); await planNow(); if (passcode) void lockUp() }) }
+  const arrive = () => { away = false; void drain().then(() => { broadcast(); replan(); if (calendarUrl && Date.now() - (calendar.checkedAt ?? 0) > 10 * 60_000) void refresh() }) }
+  document.addEventListener('visibilitychange', () => { if (document.hidden) leave(); else arrive() })
+  document.addEventListener('stoic:away', leave); document.addEventListener('stoic:here', arrive)
   setInterval(() => { if (!document.hidden && calendarUrl) void refresh() }, 10 * 60_000)
   await drain()
   replan(); if (calendarUrl) void refresh()

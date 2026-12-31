@@ -18,6 +18,8 @@ else for (const os of ['macos-latest', 'windows-latest']) for (let i = 1; ; i++)
 const want = ['Stoic-mac-arm64.dmg', 'Stoic-mac-x64.dmg', 'Stoic-windows-setup.exe'], have = readdirSync(out).sort()
 if (JSON.stringify(have) !== JSON.stringify(want)) throw new Error(`Expected ${want}, found ${have}`)
 for (const f of have) if (statSync(join(out, f)).size < 50e6) throw new Error(`${f} looks too small`)
+// The Android app is added by its own script. Until then the last one stays available, so its download link never breaks.
+try { gh('release', 'download', '--repo', REPO, '-p', 'Stoic-android.apk', '-D', out); have.push('Stoic-android.apk') } catch { console.log('No Android app to carry over') }
 writeFileSync(join(out, 'SHA256SUMS.txt'), have.map(f => `${createHash('sha256').update(readFileSync(join(out, f))).digest('hex')}  ${f}`).join('\n') + '\n')
 console.log(readFileSync(join(out, 'SHA256SUMS.txt'), 'utf8'))
 const notes = readFileSync('RELEASE_NOTES.md', 'utf8')
