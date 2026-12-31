@@ -84,7 +84,9 @@ const App = ({ host }: { host: Host }) => {
     document.addEventListener('stoic:back', back)
     return () => { off(); document.removeEventListener('stoic:back', back) }
   }, [])
-  const theme = s?.settings.theme
+  const theme = s?.settings.theme, ready = !!s?.settings.onboarded
+  // Asked once, right after setup, when it is clear what the reminders are for
+  useEffect(() => { if (!ready || !host.device.native || localStorage.getItem('asked')) return; localStorage.setItem('asked', '1'); void host.allowed().then(a => { if (!a.notify) void host.device.ask('notify') }) }, [ready, host])
   useEffect(() => { document.querySelector('meta[name="theme-color"]')?.remove(); const m = document.createElement('meta'); m.name = 'theme-color'; m.content = theme === 'nerds' ? '#fbfbf7' : '#0b0a0a'; document.head.append(m) }, [theme])
   if (!s) return null
   if (!s.settings.onboarded) return <><Onboarding /><Toasts /></>
@@ -98,7 +100,7 @@ const App = ({ host }: { host: Host }) => {
       <nav className="tabs" aria-label="Pages">{TABS.map(([p, l, i]) => <button key={p} type="button" aria-current={tab === p ? 'page' : undefined} onClick={() => go(p as Page)}><Icon n={i} size={22} /><span>{l}</span></button>)}</nav></div>
     {closing && <CloseDay close={() => setClosing(false)} />}
     {ask && <Modal title="Ask or add" close={() => setAsk(false)}><div className="asksheet"><AskBar /></div></Modal>}
-    {need && <Modal title="Let them out" close={() => setNeed(false)}><div className="col needs"><div className="row center"><Mascot id={set.mascot} size={120} photo={set.customFace && media('images', set.customFace)} life={{ talking: true }} /></div><p>Android asks for your permission before anything may float over other apps.</p><ol className="how"><li>Tap the button below.</li><li>Find Stoic in the list and switch on "Allow display over other apps".</li><li>Come back. They will already be out.</li></ol><p className="small soft">They never read what is on your screen.</p><Btn k="hot lg" onClick={() => { setNeed(false); void host.device.ask('overlay') }}>Open the setting</Btn></div></Modal>}
+    {need && <Modal title="Let them out" close={() => setNeed(false)}><div className="col needs"><div className="row center"><Mascot id={set.mascot} size={120} photo={set.customFace && media('images', set.customFace)} life={{ talking: true }} /></div><p>Android asks for your permission before anything may float over other apps.</p><ol className="how"><li>Tap the button below.</li><li>Find Stoic in the list and switch on "Allow display over other apps".</li><li>Come back. They will already be out.</li></ol><p className="small soft">They never read what is on your screen.</p><details><summary className="small">Android says the setting is restricted</summary><p className="small soft">That happens with apps installed from outside the Play Store. Open App info below, tap the three dots at the top right, choose "Allow restricted settings", and try again.</p><Btn k="sm" onClick={() => void host.device.ask('info')}>Open App info</Btn></details><Btn k="hot lg" onClick={() => { setNeed(false); void host.device.ask('overlay') }}>Open the setting</Btn></div></Modal>}
     <Toasts />
   </div>
 }

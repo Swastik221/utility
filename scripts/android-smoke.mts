@@ -21,6 +21,8 @@ device.setDefaultTimeout(30_000)
 const d = Number(/(\d+)\s*$/.exec(sh('wm', 'density').trim())![1]) / 160
 console.log('Android', sh('getprop', 'ro.build.version.release').trim(), sh('wm', 'size').trim(), 'density', d, 'webview', /versionName=([\d.]+)/.exec(sh('dumpsys', 'package', 'com.google.android.webview'))?.[1])
 raw('install', '-r', '-g', apk)
+// Installing with every permission also allows floating over other apps, which a real person has to allow themselves
+sh('appops', 'set', PKG, 'SYSTEM_ALERT_WINDOW', 'deny'); sh('settings', 'put', 'global', 'hide_error_dialogs', '1'); sh('settings', 'put', 'system', 'screen_off_timeout', '1800000')
 sh('settings', 'put', 'global', 'heads_up_notifications_enabled', '1')
 const page = async () => { const v = await device.webView({ pkg: PKG }); const p = await v.page(); p.setDefaultTimeout(20_000); return p }
 

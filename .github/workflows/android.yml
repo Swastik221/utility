@@ -35,7 +35,12 @@ jobs:
       - run: ls -la android/app/build/outputs/apk/*/
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with: { name: apk, path: android/app/build/outputs/apk/*/*.apk, retention-days: 14 }
-      - run: ./gradlew :app:lintDebug --console=plain
+      - name: Google's own checks
+        # The checker finds everything, then trips over itself while saving, so its report is read here instead
+        run: |
+          ./gradlew :app:lintDebug --console=plain || true
+          test -s app/build/reports/lint-results-debug.xml
+          ! grep -E 'severity="(Error|Fatal)"' app/build/reports/lint-results-debug.xml
         working-directory: android
       - if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

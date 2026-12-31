@@ -35,7 +35,7 @@ export interface Device {
   plan(p: Plan): Promise<void>
   happened(): Promise<Happened[]>
   allowed(): Promise<Allowed>
-  ask(what: keyof Allowed): Promise<void>
+  ask(what: keyof Allowed | 'info'): Promise<void>
   calendar(url: string): Promise<string>
   save(name: string, mime: string, text: string, base64: boolean): Promise<boolean>
   copy(text: string): Promise<void>
@@ -111,7 +111,7 @@ const pretend = (): Device => {
       timers = p.items.filter(i => i.at - Date.now() < 86_400_000).map(i => setTimeout(() => { list.push({ at: Date.now(), type: 'shown', key: i.key }); say.forEach(f => f(i.key)) }, Math.max(0, i.at - Date.now())))
     },
     happened: async () => { const l = list; list = []; return l },
-    allowed: async () => ({ ...allowed }), ask: async w => { allowed[w] = true; setTimeout(() => news.forEach(f => f()), 50) },
+    allowed: async () => ({ ...allowed }), ask: async w => { if (w !== 'info') allowed[w] = true; setTimeout(() => news.forEach(f => f()), 50) },
     calendar: async () => { throw new Error('Calendars need the real app.') },
     save: async () => true, copy: async () => undefined, open: async () => undefined, leave: async () => undefined,
     onNews: f => { news.push(f) }, onSay: f => { say.push(f) },
