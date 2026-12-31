@@ -63,7 +63,10 @@ jobs:
           codesign --verify --deep --strict /tmp/Mascot.app
           node scripts/smoke.mjs /tmp/Mascot.app/Contents/MacOS/Mascot
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with: { name: "installers-${{ matrix.os }}", path: "release/Mascot-*.*\nsmoke-*.png", retention-days: 14 }
+        with: { name: "installers-${{ matrix.os }}", path: "release/Mascot-*.*", retention-days: 14 }
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with: { name: "photos-${{ matrix.os }}", path: "smoke-*.png", if-no-files-found: ignore, retention-days: 14 }
   release:
     if: startsWith(github.ref, 'refs/tags/v')
     needs: [test, package]
