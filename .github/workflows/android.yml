@@ -71,5 +71,8 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: node scripts/android-smoke.mts apk/debug/app-debug.apk android-shots apk/release/app-release.apk
       - if: always()
+        name: Shrink the pictures
+        run: mogrify -version > /dev/null 2>&1 || sudo apt-get install -y -qq imagemagick > /dev/null; mogrify -format jpg -quality 82 -resize 50% android-shots/*.png && find android-shots -name '*.png' ! -name '*settings*' -delete
+      - if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with: { name: "shots-${{ matrix.name }}", path: android-shots, if-no-files-found: ignore, retention-days: 7 }
