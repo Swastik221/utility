@@ -7,7 +7,7 @@ permissions: { contents: read }
 concurrency: { group: "build-${{ github.ref }}", cancel-in-progress: "${{ !startsWith(github.ref, 'refs/tags/') }}" }
 jobs:
   test:
-    strategy: { fail-fast: false, matrix: { os: [macos-latest, windows-latest], part: [use, mascot, safety, shots, system] } }
+    strategy: { fail-fast: false, matrix: { os: [macos-latest, windows-latest], part: [use, mascot, safety, shots, system, files] } }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:

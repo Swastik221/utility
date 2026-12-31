@@ -559,6 +559,8 @@ function start(): void {
     { role: 'editMenu' },
     { label: 'Window', submenu: [{ role: 'minimize' }, { role: 'close' }, { role: 'togglefullscreen' }] }
   ]) : null)
+  // Lets the test run open the quick bar without pressing real keys. Does nothing in the packaged app.
+  if (!app.isPackaged && process.env.MASCOT_TEST) (app as NodeJS.EventEmitter).on('test:quick', () => toggleQuick('ask'))
   app.on('second-instance', () => openMain())
   app.on('activate', () => { if (!main?.isVisible()) openMain() })
   app.on('window-all-closed', () => { if (!mac) app.quit() })
