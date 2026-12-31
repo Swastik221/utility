@@ -50,7 +50,7 @@ jobs:
     if: ${{ !cancelled() }}
     strategy: { fail-fast: false, matrix: { include: [{ name: phone-14, api: 34, profile: pixel_6 }, { name: phone-16, api: 36, profile: pixel_7 }, { name: tablet-15, api: 35, profile: pixel_tablet }] } }
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 16
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with: { persist-credentials: false }

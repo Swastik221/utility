@@ -4,35 +4,38 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { _android as android } from '@playwright/test'
 const [apk = '', out = 'android-shots', small = ''] = process.argv.slice(2), PKG = 'app.stoic.planner'
 mkdirSync(out, { recursive: true })
-const raw = (...a: string[]) => execFileSync('adb', a, { maxBuffer: 1 << 28 })
+const raw = (...a: string[]) => execFileSync('adb', a, { maxBuffer: 1 << 28, timeout: 90_000 })
 const sh = (...a: string[]) => raw('shell', ...a).toString()
 const wait = (ms: number) => new Promise(r => setTimeout(r, ms))
 const until = async (what: string, f: () => boolean | Promise<boolean>, ms = 25_000) => { const end = Date.now() + ms; for (;;) { try { if (await f()) { console.log('ok  ', what); return } } catch { /* not yet */ } if (Date.now() > end) { shot('failed'); console.error(sh('logcat', '-d', '-t', '400').split('\n').filter(l => /stoic|capacitor|AndroidRuntime|chromium|FATAL/i.test(l)).slice(-70).join('\n')); throw new Error(`Timed out: ${what}`) } await wait(400) } }
-let n = 0
-const shot = (name: string) => writeFileSync(`${out}/${String(++n).padStart(2, '0')}-${name}.png`, raw('exec-out', 'screencap', '-p'))
+let n = 0, last = 'start'
+const shot = (name: string) => { last = name; console.log('shot', name); writeFileSync(`${out}/${String(++n).padStart(2, '0')}-${name}.png`, raw('exec-out', 'screencap', '-p')) }
 /** Where Stoic's floating windows are, from the window manager itself. */
 const windows = () => { const l = [...sh('dumpsys', 'window', 'windows').matchAll(/Window #\d+ Window\{[^}]*? Stoic\}:([\s\S]*?)(?=\n {2}Window #|\n\n)/g)]; return l.map(m => /(?:frame|mFrame)=\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]/.exec(m[1]!)).filter(m => m !== null).map(m => { const [x, y, r, b] = m.slice(1).map(Number) as [number, number, number, number]; return { x, y, w: r - x, h: b - y } }) }
 const body = () => windows().sort((a, b) => a.w * a.h - b.w * b.h)[0]!
 const tap = (x: number, y: number) => sh('input', 'tap', String(Math.round(x)), String(Math.round(y)))
 const home = async () => { sh('input', 'keyevent', 'KEYCODE_HOME'); await wait(1500) }
+// Nothing here may hang for ever: say where it stopped, and stop
+setTimeout(() => { console.error('Stopped after 9 minutes, last step:', last); try { shot('stuck') } catch { /* no picture */ } process.exit(1) }, 9 * 60_000).unref()
 const [device] = await android.devices()
 if (!device) throw new Error('No Android device')
 device.setDefaultTimeout(30_000)
 const d = Number(/(\d+)\s*$/.exec(sh('wm', 'density').trim())![1]) / 160
 console.log('Android', sh('getprop', 'ro.build.version.release').trim(), sh('wm', 'size').trim(), 'density', d, 'webview', /versionName=([\d.]+)/.exec(sh('dumpsys', 'package', 'com.google.android.webview'))?.[1])
 sh('settings', 'put', 'global', 'hide_error_dialogs', '1'); sh('settings', 'put', 'system', 'screen_off_timeout', '1800000'); sh('am', 'broadcast', '-a', 'android.intent.action.CLOSE_SYSTEM_DIALOGS')
-if (small) {
-  // The slimmed-down build people really install cannot be driven from here, so check that it opens, draws its first page, and does not crash
-  raw('install', '-r', '-g', small); sh('logcat', '-c'); sh('am', 'start', '-W', '-n', `${PKG}/.MainActivity`)
-  // An empty screen makes a tiny picture, and the first page a very detailed one
-  await until('the release build opens and draws', () => raw('exec-out', 'screencap', '-p').length > 150_000 && /mCurrentFocus=.*app\.stoic\.planner/.test(sh('dumpsys', 'window')), 60_000); shot('release-build')
-  if (sh('logcat', '-d', '-b', 'crash').includes(PKG)) throw new Error('The release build crashed'); raw('uninstall', PKG)
-}
 raw('install', '-r', '-g', apk)
 // Installing with every permission also allows floating over other apps, which a real person has to allow themselves
 sh('appops', 'set', PKG, 'SYSTEM_ALERT_WINDOW', 'deny')
 sh('settings', 'put', 'global', 'heads_up_notifications_enabled', '1')
-const page = async () => { const v = await device.webView({ pkg: PKG }); const p = await v.page(); p.setDefaultTimeout(20_000); return p }
+/** Finds the page inside the running app. A page from before a restart may linger for a moment, so it has to answer first. */
+const page = async () => {
+  for (let i = 0; i < 20; i++) {
+    const p = await Promise.race([(async () => { const v = await device.webView({ pkg: PKG }); const q = await v.page(); await q.evaluate(() => document.readyState); return q })().catch(() => null), wait(6000).then(() => null)])
+    if (p) { p.setDefaultTimeout(20_000); return p }
+    await wait(800)
+  }
+  throw new Error('The page inside the app never answered')
+}
 
 sh('am', 'start', '-W', '-n', `${PKG}/.MainActivity`)
 let p = await page()
@@ -95,4 +98,12 @@ const errors = sh('logcat', '-d').split('\n').filter(l => /Capacitor\/Console.*(
 for (const [name, tab] of [['planner', 'Planner'], ['tasks', 'Tasks'], ['journal', 'Journal']] as const) { await p.getByRole('navigation').getByRole('button', { name: tab, exact: true }).first().click(); await wait(700); shot(name) }
 await p.evaluate(async () => { await (window as unknown as { mascot: { act: (a: unknown) => Promise<unknown> } }).mascot.act({ type: 'settings.patch', patch: { theme: 'nerds', mascot: 'inky', mascotOut: true } }) })
 await until('Inky comes out', () => windows().length === 1); await wait(1500); await p.getByRole('navigation').getByRole('button', { name: 'Today', exact: true }).first().click(); await wait(900); shot('nerds'); await home(); b = body(); tap(b.x + b.w / 2, b.y + b.h / 2); await wait(1500); shot('nerds-ring')
-await device.close(); console.log('All good.')
+await device.close(); raw('uninstall', PKG)
+if (small) {
+  // The slimmed-down build people really install cannot be driven from here, so check that it opens, draws its first page, and does not crash
+  raw('install', '-r', '-g', small); sh('logcat', '-c'); sh('am', 'start', '-W', '-n', `${PKG}/.MainActivity`)
+  // An empty screen makes a tiny picture, and the first page a very detailed one
+  await until('the release build opens and draws', () => raw('exec-out', 'screencap', '-p').length > 150_000 && /mCurrentFocus=.*app\.stoic\.planner/.test(sh('dumpsys', 'window')), 60_000); shot('release-build')
+  if (sh('logcat', '-d', '-b', 'crash').includes(PKG)) throw new Error('The release build crashed'); raw('uninstall', PKG)
+}
+console.log('All good.'); process.exit(0)
