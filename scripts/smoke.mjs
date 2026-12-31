@@ -34,7 +34,8 @@ try {
   await p.getByRole('navigation').waitFor()
   must(true, 'first run works')
   const m = await page(b, 'mascot')
-  must(await m.getByTestId('mascot').isVisible(), 'the mascot is on the screen')
+  await m.getByTestId('mascot').waitFor()
+  must(true, 'the mascot is on the screen')
   must((await p.evaluate(() => window.mascot.say('add buy milk for 10 minutes'))).text.includes('Added'), 'typed requests work')
   must((await p.evaluate(() => window.mascot.command({ type: 'journal.passcode', current: '', next: 'smoke-test' }))).ok, 'the encrypted journal opens')
   await p.screenshot({ path: process.env.SMOKE_SHOT ?? join(dir, 'smoke.png') })
@@ -44,7 +45,7 @@ try {
     const point = (x, y, click) => {
       if (mac) execFileSync('osascript', ['-l', 'JavaScript', '-e', `ObjC.import('CoreGraphics'); const p={x:${x},y:${y}}, e=t=>$.CGEventPost($.kCGHIDEventTap,$.CGEventCreateMouseEvent($(),t,p,0)); e($.kCGEventMouseMoved); ${click ? 'delay(0.15); e($.kCGEventLeftMouseDown); delay(0.06); e($.kCGEventLeftMouseUp);' : ''}`])
 // mouse_event travels through the same input path as a physical mouse. SetCursorPos alone does not.
-      else execFileSync('powershell', ['-NoProfile', '-Command', `Add-Type -AssemblyName System.Windows.Forms; Add-Type -Name M -Namespace W -MemberDefinition '[DllImport("user32.dll")] public static extern void mouse_event(int f,int x,int y,int d,int e);'; $b=[System.Windows.Forms.Screen]::PrimaryScreen.Bounds; function mv($x,$y){ [W.M]::mouse_event(0x8001,[int]($x*65535/($b.Width-1)),[int]($y*65535/($b.Height-1)),0,0) }; mv ${x - 6} ${y - 4}; Start-Sleep -m 80; mv ${x} ${y}; ${click ? 'Start-Sleep -m 150; [W.M]::mouse_event(2,0,0,0,0); Start-Sleep -m 60; [W.M]::mouse_event(4,0,0,0,0);' : ''}`])
+      else execFileSync('powershell', ['-NoProfile', '-Command', `Add-Type -AssemblyName System.Windows.Forms; Add-Type -Name M -Namespace W -MemberDefinition '[DllImport("user32.dll")] public static extern void mouse_event(int f,int x,int y,int d,int e);'; $b=[System.Windows.Forms.Screen]::PrimaryScreen.Bounds; function Glide($x,$y){ [W.M]::mouse_event(0x8001,[int]($x*65535/($b.Width-1)),[int]($y*65535/($b.Height-1)),0,0) }; Glide ${x - 6} ${y - 4}; Start-Sleep -m 80; Glide ${x} ${y}; ${click ? 'Start-Sleep -m 150; [W.M]::mouse_event(2,0,0,0,0); Start-Sleep -m 60; [W.M]::mouse_event(4,0,0,0,0);' : ''}`])
     }
     const go2 = async (x, y, click = false) => { point(Math.round(x), Math.round(y), click); await p.waitForTimeout(700) }
     const m = await page(b, 'mascot')
