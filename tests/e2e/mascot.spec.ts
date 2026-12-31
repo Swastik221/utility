@@ -57,6 +57,7 @@ test('its actions fan out around it, answer, and change the plan', async () => {
   await expect.poll(async () => (await state(r.main)).focus?.kind).toBe('tiny')
   await expect.poll(async () => (await win(r, 'panel'))!.visible).toBe(false)
   // With a task running, the first action is Done, and a click on the mascot opens and closes it all
+  await c.mouse.move(2, 2)
   await tap(); await expect(c.getByRole('button', { name: 'Done' })).toBeVisible()
   await expect(c.locator('.digits')).toHaveText(/^[12]:\d\d$/)
   await tap(); await expect.poll(async () => (await win(r, 'panel'))!.visible).toBe(false)
