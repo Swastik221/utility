@@ -64,7 +64,7 @@ test.describe('on a build machine', () => {
     expect(Math.abs(s.width / s.height - 200 / 120)).toBeLessThan(0.05)
     await nav(r.main, 'Utilities'); await r.main.getByRole('button', { name: /Screenshot 2/ }).click()
     await expect(r.main.getByRole('dialog').getByRole('img')).toBeVisible()
-    void r.main.evaluate(() => window.mascot.command({ type: 'capture', mode: 'area' })); const d = await r.page('capture'); await d.getByTestId('area').waitFor(); await d.keyboard.press('Escape')
+    void r.main.evaluate(() => window.mascot.command({ type: 'capture', mode: 'area' })); const d = await r.page('capture'); await d.getByTestId('area').waitFor(); await d.keyboard.press('Escape').catch(() => undefined /* the window closes on key down */)
     await expect.poll(() => r.app.windows().some(w => w.url().includes('/capture.html'))).toBe(false)
     expect((await state(r.main)).shots).toHaveLength(2)
     await r.close()

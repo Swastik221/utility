@@ -32,7 +32,8 @@ try {
   must((await p.evaluate(() => window.mascot.say('add buy milk for 10 minutes'))).text.includes('Added'), 'typed requests work')
   must((await p.evaluate(() => window.mascot.command({ type: 'journal.passcode', current: '', next: 'smoke-test' }))).ok, 'the encrypted journal opens')
   await p.screenshot({ path: process.env.SMOKE_SHOT ?? join(dir, 'smoke.png') })
-  await p.waitForTimeout(900)
+  // Killed without warning, like a crash or a forced restart, as soon as the files are on disk
+  for (let i = 0; i < 120 && !existsSync(join(dir, 'vault.bin')); i++) await p.waitForTimeout(250)
   await b.close(); await stop(child)
   must(JSON.parse(readFileSync(join(dir, 'state.json'), 'utf8')).tasks.length === 1, 'the plan was saved')
   must(readdirSync(dir).includes('vault.bin'), 'the journal file exists')

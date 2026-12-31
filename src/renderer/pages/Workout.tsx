@@ -46,7 +46,7 @@ const Logger = ({ ses }: { ses: Session }) => {
   </section>
 }
 
-const Bars = ({ data, unit }: { data: Array<{ label: string; v: number }>; unit: string }) => { const max = Math.max(1, ...data.map(d => d.v)); return <div className="bars" role="img" aria-label={data.map(d => `${d.label}: ${d.v} ${unit}`).join(', ')}>{data.map(d => <div key={d.label} title={`${d.label}: ${d.v.toLocaleString('en-US')} ${unit}`}><span className="small num">{d.v || ''}</span><i style={{ height: `${(d.v / max) * 100}%` }} /><span className="small soft">{d.label}</span></div>)}</div> }
+const Bars = ({ data, unit }: { data: Array<{ label: string; v: number }>; unit: string }) => { const max = Math.max(1, ...data.map(d => d.v)); return <div className="bars" role="img" aria-label={data.map(d => `${d.label}: ${d.v} ${unit}`).join(', ')}>{data.map((d, i) => <div key={d.label} title={`${d.label}: ${d.v.toLocaleString('en-US')} ${unit}`}><span className="small num">{d.v || ''}</span><i style={{ height: `${(d.v / max) * 100}%` }} /><span className="small soft">{i % 2 === data.length % 2 || data.length < 6 ? '\u00a0' : d.label}</span></div>)}</div> }
 const Line = ({ pts, unit }: { pts: Array<{ day: string; top: number }>; unit: string }) => {
   const lo = Math.min(...pts.map(p => p.top)), hi = Math.max(...pts.map(p => p.top)), span = hi - lo || 1, X = (i: number) => (pts.length === 1 ? 50 : 3 + (i / (pts.length - 1)) * 94), Y = (v: number) => 88 - ((v - lo) / span) * 70
   return <div className="line" role="img" aria-label={`From ${pts[0]!.top} to ${pts.at(-1)!.top} ${unit} over ${pts.length} sessions`}><svg viewBox="0 0 100 100" preserveAspectRatio="none"><polyline points={pts.map((p, i) => `${X(i)},${Y(p.top)}`).join(' ')} fill="none" stroke="var(--hot)" strokeWidth="2" vectorEffect="non-scaling-stroke" /></svg>{pts.map((p, i) => (i === 0 || i === pts.length - 1 || p.top === hi) && <span key={i} className="small num" style={{ left: `${X(i)}%`, top: `${Y(p.top)}%` }}>{p.top}</span>)}<div className="row between small soft"><span>{shortDate(pts[0]!.day)}</span><span>{shortDate(pts.at(-1)!.day)}</span></div></div>
@@ -56,7 +56,7 @@ const Progress = () => {
   const s = useState$(), today = dayKey(useNow(60_000)), u = s.settings.units
   const sum = summary(s.sessions, today), recs = records(s.sessions), names = [...new Set(s.sessions.filter(x => x.finishedAt).flatMap(x => x.entries.map(e => e.exercise)))]
   const [ex, setEx] = useState(recs[0]?.exercise ?? names[0] ?? '')
-  const pts = history(s.sessions, ex), done = s.sessions.filter(x => x.finishedAt)
+  const pts = history(s.sessions, ex), done = s.sessions.filter(x => x.finishedAt).sort((a, b) => b.startedAt - a.startedAt)
   if (!done.length) return <p className="empty">Finish your first workout and your progress shows up here: records, weekly volume and how each lift grows.</p>
   return <div className="col" style={{ gap: 22 }}>
     <dl className="stats"><div><dt>This week</dt><dd className="num">{sum.week}</dd></div><div><dt>This month</dt><dd className="num">{sum.month}</dd></div><div><dt>Volume this week</dt><dd className="num">{sum.weekVolume.toLocaleString('en-US')} <small>{u}</small></dd></div><div><dt>All time</dt><dd className="num">{sum.total}</dd></div></dl>

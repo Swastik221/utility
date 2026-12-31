@@ -46,6 +46,8 @@ export class Store {
   private timer: NodeJS.Timeout | null = null
   private pending: { state?: Persisted; secrets?: Secrets } = {}
   private vaultOk = true
+  private newKey = false
+  private settled = process.platform !== 'win32'
 
   load(now: number): Loaded {
     mkdirSync(dir(), { recursive: true, mode: 0o700 })
@@ -88,9 +90,17 @@ export class Store {
       if (key.length !== 32) throw new Error('bad key')
       return key
     }
-    const key = randomBytes(32)
-    writeAtomic(path, safeStorage.encryptString(key.toString('base64')))
-    return key
+    this.newKey = true
+    return randomBytes(32)
+  }
+  /**
+   * On Windows the system key that protects ours reaches the disk a few seconds after the first launch.
+   * Until then nothing encrypted is written, so a crash or forced restart cannot leave files nobody can open.
+   */
+  private keyIsSafe(): boolean {
+    if (this.settled) return true
+    try { this.settled = readFileSync(file('Local State'), 'utf8').includes('"encrypted_key"') } catch { /* not there yet */ }
+    return this.settled
   }
   private seal(data: Buffer): Buffer {
     const iv = randomBytes(12)
@@ -110,7 +120,8 @@ export class Store {
     if (secrets) this.pending.secrets = secrets
     this.timer ??= setTimeout(() => this.flush(), 250)
   }
-  flush(): void {
+  /** `last` is for quitting normally, when the system is about to write its own files too. */
+  flush(last = false): void {
     if (this.timer) clearTimeout(this.timer)
     this.timer = null
     const { state, secrets } = this.pending
@@ -123,7 +134,16 @@ export class Store {
       }
       writeAtomic(file('state.json'), JSON.stringify(state))
     }
-    if (secrets && this.key) writeAtomic(file('vault.bin'), this.seal(Buffer.from(JSON.stringify(secrets))))
+    if (secrets && this.key) {
+      safeStorage.encryptString('x') // makes sure the system key exists
+      if (!last && !this.keyIsSafe()) {
+        this.pending.secrets = secrets
+        this.timer = setTimeout(() => this.flush(), 1000)
+        return
+      }
+      if (this.newKey) { writeAtomic(file('vault.key'), safeStorage.encryptString(this.key.toString('base64'))); this.newKey = false }
+      writeAtomic(file('vault.bin'), this.seal(Buffer.from(JSON.stringify(secrets))))
+    }
   }
   erase(): void {
     if (this.timer) clearTimeout(this.timer)

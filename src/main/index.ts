@@ -562,8 +562,8 @@ function start(): void {
   app.on('second-instance', () => openMain())
   app.on('activate', () => { if (!main?.isVisible()) openMain() })
   app.on('window-all-closed', () => { if (!mac) app.quit() })
-  app.on('before-quit', () => { quitting = true; store.flush() })
-  app.on('will-quit', () => { globalShortcut.unregisterAll(); store.flush() })
+  app.on('before-quit', () => { quitting = true; store.flush(true) })
+  app.on('will-quit', () => { globalShortcut.unregisterAll(); store.flush(true) })
   makeTray()
   applySettings()
   const hidden = app.getLoginItemSettings().wasOpenedAtLogin && mascot.out
