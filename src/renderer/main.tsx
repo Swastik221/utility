@@ -7,7 +7,6 @@ import { character } from '@shared/voice'
 import { act, bridge, useApp } from './ui/bridge'
 import { Btn, Icon, Toasts } from './ui/kit'
 import { Mascot } from './ui/Mascot'
-import { Coffee } from './ui/Coffee'
 import { CloseDay } from './pages/CloseDay'
 import { Onboarding } from './pages/Onboarding'
 import { Today } from './pages/Today'
@@ -50,7 +49,6 @@ const App = () => {
         <div className="nest">{!set.mascotOut && <Mascot id={set.mascot} size={84} follow photo={set.customFace && `/media/images/${set.customFace}`} label={name} />}</div>
         <p className="small soft">{set.mascotOut ? `${name} is out with you` : name}</p>
         <Btn k={set.mascotOut ? 'sm' : 'sm hot'} onClick={() => void act({ type: 'settings.patch', patch: { mascotOut: !set.mascotOut } })}>{set.mascotOut ? 'Call back' : 'Send out'}</Btn>
-        <p className="by"><Coffee size={15} /> Built by Swastik, with coffee</p>
       </div>
     </nav>
     <main className="scroll" key={page}>{s.notice && <div className="notice banner" role="alert"><span className="grow">{s.notice}</span><Btn k="sm" onClick={() => void bridge.command({ type: 'notice.close' })}>Okay</Btn></div>}<Guard page={page}><View go={setPage} /></Guard></main>

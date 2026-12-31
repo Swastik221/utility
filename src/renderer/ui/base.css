@@ -72,7 +72,7 @@ dialog { border: 0; padding: 0; color: inherit; background: var(--raise); border
 [data-motion='reduced'] *, [data-motion='reduced'] ::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
 @media (prefers-reduced-motion: reduce) { *, ::after { transition: none !important; animation: none !important; } }
 /* The notebook's own details */
-[data-theme='nerds'] :is(h1, h2, .herot, .huge, .brand, .madeby, .picknum input, .stats dd) { font-variation-settings: 'CASL' 1; } [data-theme='nerds'] h1 { font-weight: 800; letter-spacing: -.03em; } [data-theme='nerds'] h2 { font-weight: 750; font-size: 17px; letter-spacing: -.01em; }
+[data-theme='nerds'] :is(h1, h2, .herot, .huge, .brand, .picknum input, .stats dd) { font-variation-settings: 'CASL' 1; } [data-theme='nerds'] h1 { font-weight: 800; letter-spacing: -.03em; } [data-theme='nerds'] h2 { font-weight: 750; font-size: 17px; letter-spacing: -.01em; }
 [data-theme='nerds'] .b:not(.bare) { border-color: var(--line2); border-bottom-width: 3px; transition: translate 80ms, border-width 80ms, background var(--quick); } [data-theme='nerds'] .b:not(.hot):hover { background: #f4f6fb; } [data-theme='nerds'] .b:active { transform: none; translate: 0 2px; border-bottom-width: 1px; }
 [data-theme='nerds'] .b.hot:not(.bare) { border-color: #362c94; } [data-theme='nerds'] .b.hot:hover { background: #5f51d0; border-color: #362c94; } [data-theme='nerds'] .b.bare:hover { background: var(--sunk); } [data-theme='nerds'] .b:not(.x):is([aria-pressed='true'], [aria-selected='true']) { background: var(--mark); border-color: #d9a900; }
 [data-theme='nerds'] .tag { background: #e8edf6; } [data-theme='nerds'] kbd { border-bottom-width: 3px; background: #fff; }
