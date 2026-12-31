@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import type { Page } from '@shared/ipc'
 import { quoteOfDay } from '@shared/quotes'
 import { activeTask, currentItem, focusLeft, forecast, inOrder, leftovers, overrun, spent, tasksFor, timeline, workoutFor } from '@shared/schedule'
@@ -22,6 +22,8 @@ const hash = (k: string) => [...k].reduce((n, c) => (n * 31 + c.charCodeAt(0)) %
 
 export const AskBar = () => {
   const [t, set] = useState(''), [r, setR] = useState('')
+  // On a phone the answer covers the page below, so it steps aside once it has been read
+  useEffect(() => { if (!r || eager) return; const id = setTimeout(() => setR(''), 5000 + r.length * 45); return () => clearTimeout(id) }, [r])
   return <form className="askbar" onSubmit={e => { e.preventDefault(); const q = t.trim(); if (!q) return; set(''); void bridge.say(q).then(x => setR(x.text)) }}>
     <Icon n="plus" /><input aria-label="Add or ask" maxLength={500} placeholder={eager || innerWidth > 700 ? 'Add "gym at 6 for an hour", or ask "what is left?"' : 'Try "gym at 6 for an hour"'} value={t} onChange={e => { set(e.target.value); if (r) setR('') }} />{t && <Btn k="hot sm" type="submit">Go</Btn>}
     {r && <p role="status" className="reply float">{r}</p>}

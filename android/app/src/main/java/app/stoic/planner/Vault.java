@@ -77,6 +77,9 @@ final class Vault {
         return new SecretKeySpec(raw, "AES");
     }
 
+    /** Makes the key before it is first needed, because the phone can take a few seconds over it. */
+    static void ready(Context c) { synchronized (LOCK) { try { if (!new File(dir(c), "vault.key").exists()) key(c, true); } catch (Exception e) { android.util.Log.w("Stoic", "key", e); } } }
+
     private static List<File> backups(Context c, String name) {
         File[] all = dir(c, "backups").listFiles((d, n) -> n.startsWith(name + "."));
         List<File> l = new ArrayList<>(all == null ? List.of() : Arrays.asList(all));

@@ -25,7 +25,7 @@ device.setDefaultTimeout(30_000)
 const d = Number(/(\d+)\s*$/.exec(sh('wm', 'density').trim())![1]) / 160
 console.log('Android', sh('getprop', 'ro.build.version.release').trim(), sh('wm', 'size').trim(), 'density', d, 'webview', /versionName=([\d.]+)/.exec(sh('dumpsys', 'package', 'com.google.android.webview'))?.[1])
 sh('settings', 'put', 'global', 'hide_error_dialogs', '1'); sh('settings', 'put', 'system', 'screen_off_timeout', '1800000'); sh('am', 'broadcast', '-a', 'android.intent.action.CLOSE_SYSTEM_DIALOGS')
-raw('install', '-r', '-g', apk)
+raw('install', '-r', apk); sh('pm', 'grant', PKG, 'android.permission.POST_NOTIFICATIONS')
 // Installing with every permission also allows floating over other apps, which a real person has to allow themselves
 sh('appops', 'set', PKG, 'SYSTEM_ALERT_WINDOW', 'deny')
 sh('settings', 'put', 'global', 'heads_up_notifications_enabled', '1')
@@ -57,7 +57,7 @@ await wait(1200)
 await home(); shot('over-the-home-screen')
 let b = body(); console.log('mascot at', b)
 tap(b.x + b.w / 2, b.y + b.h / 2)
-await until('tapping opens the ring', () => windows().length === 2); await wait(900); shot('ring')
+await until('tapping opens the ring', () => windows().length === 2); await wait(2200); shot('ring')
 const inward = b.x > 300 ? -1 : 1, size = 94 * d
 tap(b.x + b.w / 2 + inward * (size / 2 + 66 * d), b.y + size * 0.56)
 await until('the ring closes after a choice', () => windows().length <= 2 && !windows().some(w => w.h > 1200 && w.w > 700)); await wait(700); shot('timer-started')
@@ -90,7 +90,8 @@ await until('shared text becomes a note', async () => (await p.evaluate(async ()
 
 // Everything survives, encrypted where it should be
 await p.evaluate(async () => { const m = (window as unknown as { mascot: { act: (a: unknown) => Promise<unknown> } }).mascot; await m.act({ type: 'journal.save', entry: { id: 'j1', day: '2026-01-02', text: 'secret-sentence-in-the-journal', mood: null, tags: [], favorite: false, updatedAt: 0 } }) })
-await wait(1500); sh('am', 'force-stop', PKG)
+await until('the journal is on disk', () => sh('run-as', PKG, 'ls', 'files/stoic').split('\n').some(l => l.trim() === 'vault'))
+sh('am', 'force-stop', PKG)
 const files = sh('run-as', PKG, 'sh', '-c', `'cd files/stoic && ls && (grep -l secret-sentence * || true)'`); console.log(files.trim().replaceAll('\n', ' '))
 if (/^(?:vault|state)$/m.test(files.split('vault.key').at(-1) ?? '') && files.split('\n').filter(l => l === 'vault').length > 1) throw new Error('The journal is readable on disk')
 sh('am', 'start', '-W', '-n', `${PKG}/.MainActivity`); p = await page()
@@ -103,7 +104,7 @@ await until('Inky comes out', () => windows().length === 1); await wait(1500); a
 await device.close(); raw('uninstall', PKG)
 if (small) {
   // The slimmed-down build people really install cannot be driven from here, so check that it opens, draws its first page, and does not crash
-  raw('install', '-r', '-g', small); sh('logcat', '-c'); sh('am', 'start', '-W', '-n', `${PKG}/.MainActivity`)
+  raw('install', '-r', small); sh('logcat', '-c'); sh('am', 'start', '-W', '-n', `${PKG}/.MainActivity`)
   // An empty screen makes a tiny picture, and the first page a very detailed one
   await until('the release build opens and draws', () => raw('exec-out', 'screencap', '-p').length > 150_000 && /mCurrentFocus=.*app\.stoic\.planner/.test(sh('dumpsys', 'window')), 60_000); shot('release-build')
   if (sh('logcat', '-d', '-b', 'crash').includes(PKG)) throw new Error('The release build crashed'); raw('uninstall', PKG)

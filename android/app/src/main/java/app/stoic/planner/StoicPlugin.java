@@ -53,7 +53,7 @@ public class StoicPlugin extends Plugin {
     interface Work { void run() throws Exception; }
     private void later(ExecutorService on, PluginCall call, Work w) { on.execute(() -> { try { w.run(); } catch (Exception e) { call.reject(e.getMessage() == null ? "That did not work." : e.getMessage()); } }); }
 
-    @Override public void load() { live = this; File in = Vault.dir(getContext(), "inbox"); File[] l = in.listFiles(); if (l != null) for (File f : l) if (System.currentTimeMillis() - f.lastModified() > 86_400_000L) f.delete(); }
+    @Override public void load() { live = this; files.execute(() -> Vault.ready(getContext())); File in = Vault.dir(getContext(), "inbox"); File[] l = in.listFiles(); if (l != null) for (File f : l) if (System.currentTimeMillis() - f.lastModified() > 86_400_000L) f.delete(); }
     @Override protected void handleOnDestroy() { if (live == this) live = null; }
     static void news() { StoicPlugin p = live; if (p != null) p.notifyListeners("news", new JSObject()); }
     static void say(String key) { StoicPlugin p = live; if (p != null) p.notifyListeners("say", new JSObject().put("key", key)); }

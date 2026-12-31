@@ -265,7 +265,7 @@ public class MascotService extends Service {
         JSONArray l = plan.optJSONArray("ring");
         if (l == null || l.length() == 0) return;
         Point a = area(); int s = size(), n = l.length(), coin = dp(56), cx = at.x + s / 2, cy = at.y + Math.round(s * 0.56f), r = s / 2 + dp(66);
-        FrameLayout f = new FrameLayout(this); f.setBackgroundColor(0x73000000); f.setAlpha(0); f.setOnClickListener(v -> closeRing()); f.setContentDescription("Close");
+        FrameLayout f = new FrameLayout(this); f.setBackgroundColor(0x99000000); f.setOnClickListener(v -> closeRing()); f.setContentDescription("Close");
         // Fans inward from the edge, and leans away from the top or bottom when there is no room
         double step = 36, lean = 0, base = right ? 180 : 0;
         for (int tries = 0; tries < 30; tries++) {
@@ -303,7 +303,7 @@ public class MascotService extends Service {
         try { wm.addView(f, p); } catch (RuntimeException e) { ring = null; return; }
         // The mascot stays in front of its own shade
         wm.removeViewImmediate(body); wm.addView(body, at);
-        f.animate().alpha(1).setDuration(130).start(); show(right ? "left" : "right");
+        show(right ? "left" : "right");
         h.postDelayed(ringTimeout, 15_000);
     }
     private final Runnable ringTimeout = this::closeRing;

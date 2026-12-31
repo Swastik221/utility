@@ -64,7 +64,8 @@ test('blocks are moved by holding and dragging, and a swipe only scrolls', async
   const before = (await state(p)).days, block = p.getByTestId('item-block').filter({ hasText: 'Lunch' }); await block.scrollIntoViewIfNeeded(); const b = (await block.boundingBox())!, x = b.x + 90, y = b.y + 14, cdp = await p.context().newCDPSession(p)
   const touch = (type: string, dy: number) => cdp.send('Input.dispatchTouchEvent', { type: type as 'touchStart', touchPoints: type === 'touchEnd' ? [] : [{ x, y: y + dy }] })
   await touch('touchStart', 0); for (let i = 1; i <= 5; i++) await touch('touchMove', -12 * i); await touch('touchEnd', 0); await p.clock.runFor(500); expect((await state(p)).days).toEqual(before)
-  await block.scrollIntoViewIfNeeded(); const c = (await block.boundingBox())!, y2 = c.y + 14, t2 = (type: string, dy: number) => cdp.send('Input.dispatchTouchEvent', { type: type as 'touchStart', touchPoints: type === 'touchEnd' ? [] : [{ x, y: y2 + dy }] })
+  // Let the swipe's own momentum run out before taking aim again
+  await p.waitForTimeout(700); await block.scrollIntoViewIfNeeded(); await p.waitForTimeout(150); const c = (await block.boundingBox())!, y2 = c.y + 14, t2 = (type: string, dy: number) => cdp.send('Input.dispatchTouchEvent', { type: type as 'touchStart', touchPoints: type === 'touchEnd' ? [] : [{ x, y: y2 + dy }] })
   await t2('touchStart', 0); await p.clock.runFor(400); for (let i = 1; i <= 6; i++) { await t2('touchMove', 13 * i); await p.clock.runFor(16) } await t2('touchEnd', 0); await p.clock.runFor(300)
   await expect.poll(async () => Object.values((await state(p)).days).flat().find(q => q.title === 'Lunch')?.start).toBe((await state(p)).routine.find(q => q.title === 'Lunch')!.start + 60)
 })

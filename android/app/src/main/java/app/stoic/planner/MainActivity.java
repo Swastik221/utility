@@ -22,6 +22,7 @@ public class MainActivity extends BridgeActivity {
         // Read before the page loads, so it opens on the right thing
         if (saved == null) take(getIntent());
         super.onCreate(saved);
+        getWindow().getDecorView().setBackgroundColor(getColor(R.color.night));
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override public void handleOnBackPressed() { if (bridge != null) bridge.getWebView().evaluateJavascript("document.dispatchEvent(new CustomEvent('stoic:back'))", null); }
         });
