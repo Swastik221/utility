@@ -42,7 +42,7 @@ const App = () => {
   return <div className="shell">
     <div className="drag" />
     <nav aria-label="Main">
-      <div><p className="brand">Stokewick</p><ul>{NAV.map(([p, l, i], n) => <li key={p}><button type="button" aria-current={page === p ? 'page' : undefined} title={`${s.platform === 'mac' ? '⌘' : 'Ctrl+'}${n + 1}`} onClick={() => setPage(p)}><Icon n={i} /><span>{l}</span></button></li>)}</ul></div>
+      <div><p className="brand">Stoic</p><ul>{NAV.map(([p, l, i], n) => <li key={p}><button type="button" aria-current={page === p ? 'page' : undefined} title={`${s.platform === 'mac' ? '⌘' : 'Ctrl+'}${n + 1}`} onClick={() => setPage(p)}><Icon n={i} /><span>{l}</span></button></li>)}</ul></div>
       <div className="home" data-out={set.mascotOut || undefined}>
         <div className="nest">{!set.mascotOut && <Mascot id={set.mascot} size={84} follow photo={set.customFace && `/media/images/${set.customFace}`} label={name} />}</div>
         <p className="small soft">{set.mascotOut ? `${name} is out with you` : name}</p>

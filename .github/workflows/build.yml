@@ -50,20 +50,20 @@ jobs:
         name: Install it like a customer, then run the installed copy
         shell: pwsh
         run: |
-          Start-Process release/Stokewick-windows-setup.exe -ArgumentList '/S' -Wait
-          $exe = "$env:LOCALAPPDATA\Programs\stokewick\Stokewick.exe"
+          Start-Process release/Stoic-windows-setup.exe -ArgumentList '/S' -Wait
+          $exe = "$env:LOCALAPPDATA\Programs\stoic\Stoic.exe"
           if (!(Test-Path $exe)) { Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Depth 2 | Select-Object FullName; throw "not installed" }
-          Get-Process Stokewick -ErrorAction SilentlyContinue | Stop-Process -Force
+          Get-Process Stoic -ErrorAction SilentlyContinue | Stop-Process -Force
           node scripts/smoke.mjs $exe
       - if: runner.os == 'macOS'
         name: Open the disk image like a customer, then run the copy inside
         run: |
-          hdiutil attach release/Stokewick-mac-arm64.dmg -mountpoint /tmp/stokewick-dmg -nobrowse -quiet
-          cp -R /tmp/stokewick-dmg/Stokewick.app /tmp/Stokewick.app && hdiutil detach /tmp/stokewick-dmg -quiet
-          codesign --verify --deep --strict /tmp/Stokewick.app
-          node scripts/smoke.mjs /tmp/Stokewick.app/Contents/MacOS/Stokewick
+          hdiutil attach release/Stoic-mac-arm64.dmg -mountpoint /tmp/stoic-dmg -nobrowse -quiet
+          cp -R /tmp/stoic-dmg/Stoic.app /tmp/Stoic.app && hdiutil detach /tmp/stoic-dmg -quiet
+          codesign --verify --deep --strict /tmp/Stoic.app
+          node scripts/smoke.mjs /tmp/Stoic.app/Contents/MacOS/Stoic
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with: { name: "installers-${{ matrix.os }}", path: "release/Stokewick-*.*", retention-days: 14 }
+        with: { name: "installers-${{ matrix.os }}", path: "release/Stoic-*.*", retention-days: 14 }
       - if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with: { name: "photos-${{ matrix.os }}", path: "smoke-*.png", if-no-files-found: ignore, retention-days: 14 }
@@ -76,7 +76,7 @@ jobs:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with: { pattern: installers-*, merge-multiple: true, path: all }
       - run: |
-          mkdir out && find all -name 'Stokewick-*.dmg' -o -name 'Stokewick-*.exe' | xargs -I{} cp {} out/
-          cd out && sha256sum Stokewick-* > SHA256SUMS.txt && cat SHA256SUMS.txt && test "$(ls Stokewick-* | wc -l)" = 3
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "Stokewick ${GITHUB_REF_NAME#v}" --generate-notes ./*
+          mkdir out && find all -name 'Stoic-*.dmg' -o -name 'Stoic-*.exe' | xargs -I{} cp {} out/
+          cd out && sha256sum Stoic-* > SHA256SUMS.txt && cat SHA256SUMS.txt && test "$(ls Stoic-* | wc -l)" = 3
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "Stoic ${GITHUB_REF_NAME#v}" --generate-notes ./*
         env: { GH_TOKEN: "${{ github.token }}" }

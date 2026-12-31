@@ -1,6 +1,6 @@
-# Stokewick
+# Stoic
 
-**The planner for people who refuse to be average.** Stoke the wick: feed the small flame first. A daily planner for Mac and Windows with a companion that lives on your screen, keeps your place, and gets you to start.
+**The planner for people who refuse to be average.** You do not control the day, only what you do next. A daily planner for Mac and Windows with a companion that lives on your screen, keeps your place, and gets you to start.
 
 [Download](https://swastik221.github.io/utility/) · [Releases](https://github.com/Swastik221/utility/releases)
 

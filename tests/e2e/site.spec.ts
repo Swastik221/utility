@@ -25,7 +25,7 @@ for (const theme of ['larpers', 'nerds'] as const) test(`site pictures ${theme}`
     s = { ...s, sessions: [{ id: uid(), workoutId: x.id, name: x.name, day: k, startedAt: at(18) - w * 604_800_000, finishedAt: at(19) - w * 604_800_000, entries: x.exercises.map(e => ({ exercise: e.name, sets: Array.from({ length: e.sets }, () => ({ reps: e.reps, weight: ({ 'Bench press': 60, 'Squat': 80, 'Overhead press': 36, 'Barbell row': 52, 'Romanian deadlift': 70, 'Leg press': 120, 'Lat pulldown': 48, 'Incline dumbbell press': 20 } as Record<string, number>)[e.name] === undefined ? 0 : ({ 'Bench press': 60, 'Squat': 80, 'Overhead press': 36, 'Barbell row': 52, 'Romanian deadlift': 70, 'Leg press': 120, 'Lat pulldown': 48, 'Incline dumbbell press': 20 } as Record<string, number>)[e.name]! + Math.round((7 - w) * 0.9) * 2.5, done: true })) })) }, ...s.sessions] }
   }
   s = { ...s, settings: { ...s.settings, coverSeed: 5, coverPinned: true } }
-  const dir = mkdtempSync(join(tmpdir(), 'stokewick-test-')), { journal: _j, clips: _c, meetings: _m, ...state } = s
+  const dir = mkdtempSync(join(tmpdir(), 'stoic-test-')), { journal: _j, clips: _c, meetings: _m, ...state } = s
   writeFileSync(join(dir, 'state.json'), JSON.stringify(state))
   const r = await launch(dir), p = r.main
   await p.clock.setFixedTime(now); await p.reload(); await p.getByRole('navigation').waitFor()

@@ -1,4 +1,4 @@
-# Third-party software in Stokewick
+# Third-party software in Stoic
 
 | Component | Licence |
 | --- | --- |

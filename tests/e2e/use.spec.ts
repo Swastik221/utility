@@ -177,7 +177,7 @@ test('typing right up to the moment of quitting is saved, and one bad item does 
 })
 
 test('a damaged file never loses the plan or stops the app', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'stokewick-test-'))
+  const dir = mkdtempSync(join(tmpdir(), 'stoic-test-'))
   let r = await launch(dir)
   await onboard(r, 'nerds')
   await act(r.main, { type: 'task.add', task: { title: 'Survivor' } })
