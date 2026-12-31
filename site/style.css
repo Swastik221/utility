@@ -1,5 +1,8 @@
-@import '@fontsource-variable/inter/index.css'; @import '@fontsource/pixelify-sans/400.css'; @import '@fontsource/pixelify-sans/500.css';
-:root { --sans: 'Inter Variable', system-ui, sans-serif; --pix: 'Pixelify Sans', ui-monospace, monospace; }
+@import '@fontsource-variable/inter/index.css';
+/* Pixelify's own numbers are hard to tell apart, so numbers come from a clearer pixel face. */
+@font-face { font-family: 'Pixel'; src: url('@fontsource/pixelify-sans/files/pixelify-sans-latin-500-normal.woff2') format('woff2'); font-weight: 400 700; }
+@font-face { font-family: 'Pixel'; src: url('@fontsource/jersey-10/files/jersey-10-latin-400-normal.woff2') format('woff2'); font-weight: 400 700; size-adjust: 128%; unicode-range: U+0030-0039, U+003A, U+002B; }
+:root { --sans: 'Inter Variable', system-ui, sans-serif; --pix: 'Pixel', ui-monospace, monospace; }
 [data-theme='larpers'] { color-scheme: dark; --bg: #0b0a0a; --bg2: #131110; --ink: #ece6da; --soft: #a69e93; --line: #35302c; --hot: #f05a3c; --onhot: #140705; --tint: #251310; --d: var(--pix); --w: 500; --r: 0; }
 [data-theme='nerds'] { color-scheme: light; --bg: #f7f7f4; --bg2: #fff; --ink: #1f2328; --soft: #5b6167; --line: #dcdcd5; --hot: #5346c0; --onhot: #fff; --tint: #eeecfb; --d: var(--sans); --w: 650; --r: 12px; }
 * { box-sizing: border-box; min-width: 0; } html { scroll-behavior: smooth; scroll-padding-top: 76px; } body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.6 var(--sans); -webkit-font-smoothing: antialiased; overflow-x: clip; transition: background 250ms, color 250ms; }

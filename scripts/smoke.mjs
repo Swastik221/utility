@@ -17,6 +17,12 @@ const dir = mkdtempSync(join(tmpdir(), 'stoic-smoke-')), port = 9300 + Math.floo
 const go = () => spawn(exe, [`--user-data-dir=${dir}`, `--remote-debugging-port=${port}`, '--use-mock-keychain'], { stdio: 'inherit' })
 const attach = async () => { for (let i = 0; i < 80; i++) { try { return await chromium.connectOverCDP(`http://127.0.0.1:${port}`) } catch { await new Promise(r => setTimeout(r, 250)) } } throw new Error('the app did not start') }
 const page = async (b, role) => { for (let i = 0; i < 80; i++) { const p = b.contexts().flatMap(c => c.pages()).find(x => x.url() === `app://stoic/${role}.html`); if (p) return p; await new Promise(r => setTimeout(r, 250)) } throw new Error(`no ${role} window`) }
+const shoot = file => {
+  try {
+    if (mac) execFileSync('screencapture', ['-x', file])
+    else execFileSync('powershell', ['-NoProfile', '-Command', `Add-Type -AssemblyName System.Windows.Forms,System.Drawing; $b=[System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $i=New-Object System.Drawing.Bitmap $b.Width,$b.Height; [System.Drawing.Graphics]::FromImage($i).CopyFromScreen(0,0,0,0,$i.Size); $i.Save('${file}')`])
+  } catch (e) { console.log('no desktop photo:', e.message) }
+}
 const stop = c => new Promise(done => { c.once('exit', done); c.kill(); setTimeout(() => c.kill('SIGKILL'), 5000) })
 
 let child = go()
@@ -32,15 +38,41 @@ try {
   must((await p.evaluate(() => window.mascot.say('add buy milk for 10 minutes'))).text.includes('Added'), 'typed requests work')
   must((await p.evaluate(() => window.mascot.command({ type: 'journal.passcode', current: '', next: 'smoke-test' }))).ok, 'the encrypted journal opens')
   await p.screenshot({ path: process.env.SMOKE_SHOT ?? join(dir, 'smoke.png') })
+  await p.evaluate(() => window.mascot.act({ type: 'settings.patch', patch: { hideFromCapture: false } }))
+  if (process.env.REAL_POINTER) {
+    // The real mouse, on the real screen: proof that the see-through window lets clicks in and out in the right places
+    const point = (x, y, click) => {
+      if (mac) execFileSync('osascript', ['-l', 'JavaScript', '-e', `ObjC.import('CoreGraphics'); const p={x:${x},y:${y}}, e=t=>$.CGEventPost($.kCGHIDEventTap,$.CGEventCreateMouseEvent($(),t,p,0)); e($.kCGEventMouseMoved); ${click ? 'delay(0.15); e($.kCGEventLeftMouseDown); delay(0.06); e($.kCGEventLeftMouseUp);' : ''}`])
+      else execFileSync('powershell', ['-NoProfile', '-Command', `Add-Type -Name M -Namespace W -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetCursorPos(int x,int y); [DllImport("user32.dll")] public static extern void mouse_event(int f,int x,int y,int d,int e);'; [W.M]::SetCursorPos(${x - 3},${y}); Start-Sleep -m 60; [W.M]::SetCursorPos(${x},${y}); ${click ? 'Start-Sleep -m 150; [W.M]::mouse_event(2,0,0,0,0); Start-Sleep -m 60; [W.M]::mouse_event(4,0,0,0,0);' : ''}`])
+    }
+    const go2 = async (x, y, click = false) => { point(Math.round(x), Math.round(y), click); await p.waitForTimeout(700) }
+    const m = await page(b, 'mascot')
+    const face = async () => m.evaluate(() => ({ x: screenX + innerWidth / 2, y: screenY + innerHeight * 0.55 }))
+    const on = async (pg, sel) => pg.evaluate(q => { const e = document.querySelector(q); if (!e) return null; const r = e.getBoundingClientRect(); return { x: screenX + r.x + r.width / 2, y: screenY + r.y + r.height / 2 } }, sel)
+    await p.evaluate(() => window.mascot.act({ type: 'settings.patch', patch: { wander: false, quiet: true } }))
+    await p.evaluate(() => window.mascot.act({ type: 'focus.start', kind: 'focus', minutes: 25, taskId: null }))
+    let f = await face(); await go2(f.x - 260, f.y - 300); await go2(f.x, f.y)
+    const c = await page(b, 'panel').catch(() => null)
+    const digits = c && await c.locator('.digits').textContent({ timeout: 4000 }).catch(() => null)
+    if (!digits && mac) console.log('skip real pointer: this Mac does not allow it')
+    else {
+      must(/^2[45]:/.test(digits ?? ''), `hovering with the real mouse shows the timer (${digits})`)
+      await go2(f.x, f.y, true)
+      must(await c.locator('.spoke[data-show]').count() >= 5, 'a real click fans out the actions')
+      const pause = await on(c, '[aria-label="Pause"]'); await go2(pause.x, pause.y, true)
+      must((await p.evaluate(() => window.mascot.state())).focus?.pausedAt, 'a real click on an action works')
+      if (process.env.RING_SHOT) { await go2(f.x, f.y); shoot(process.env.RING_SHOT) }
+      await c.keyboard.press('Escape'); await p.waitForTimeout(500)
+      must(await c.locator('.spoke').count() === 0, 'and it all goes away')
+    }
+    await p.evaluate(() => window.mascot.act({ type: 'focus.stop' }))
+  }
   if (process.env.DESK_SHOT) {
     // A photo of the real desktop, to see that the mascot floats and its corners are see-through
     await p.evaluate(() => window.mascot.act({ type: 'settings.patch', patch: { hideFromCapture: false, mascotSize: 'large' } }))
     await p.waitForTimeout(800)
     await (await page(b, 'mascot')).evaluate(() => window.mascot.command({ type: 'panel.toggle' })); await p.waitForTimeout(1500)
-    try {
-      if (mac) execFileSync('screencapture', ['-x', process.env.DESK_SHOT])
-      else execFileSync('powershell', ['-NoProfile', '-Command', `Add-Type -AssemblyName System.Windows.Forms,System.Drawing; $b=[System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $i=New-Object System.Drawing.Bitmap $b.Width,$b.Height; [System.Drawing.Graphics]::FromImage($i).CopyFromScreen(0,0,0,0,$i.Size); $i.Save('${process.env.DESK_SHOT}')`])
-    } catch (e) { console.log('no desktop photo:', e.message) }
+    shoot(process.env.DESK_SHOT)
   }
   // Killed without warning, like a crash or a forced restart, as soon as the files are on disk
   for (let i = 0; i < 120 && !existsSync(join(dir, 'vault.bin')); i++) await p.waitForTimeout(250)

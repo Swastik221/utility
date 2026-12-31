@@ -2,6 +2,7 @@ import { app, BrowserWindow, protocol, screen, session, shell, type BrowserWindo
 import { readFile } from 'node:fs/promises'
 import { extname, join, normalize, sep } from 'node:path'
 import type { Role } from '@shared/ipc'
+import { STAGE } from '@shared/wheel'
 import { mediaDir } from './store'
 
 const mac = process.platform === 'darwin'
@@ -65,7 +66,7 @@ export const create = (role: Role, o: BrowserWindowConstructorOptions): BrowserW
       navigateOnDragDrop: false, devTools: !app.isPackaged, backgroundThrottling: !ghost && role !== 'mascot'
     }
   })
-  if (ghost) { w.setOpacity(0); w.setIgnoreMouseEvents(true); w.show = () => w.showInactive(); w.focus = () => undefined }
+  if (ghost) { w.setOpacity(0); w.setIgnoreMouseEvents(true); w.setIgnoreMouseEvents = () => undefined; w.show = () => w.showInactive(); w.focus = () => undefined }
   const id = w.webContents.id
   roles.set(id, role)
   w.on('closed', () => roles.delete(id))
@@ -87,7 +88,7 @@ const float = (w: BrowserWindow, level: 'floating' | 'pop-up-menu') => {
 
 export const SIZES = { small: 104, medium: 136, large: 176 } as const
 export const makeMascot = (size: number): BrowserWindow => float(create('mascot', { ...floating, width: size, height: Math.round(size * 1.125), focusable: false }), 'floating')
-export const makePanel = (): BrowserWindow => float(create('panel', { ...floating, width: 348, height: 200 }), 'floating')
+export const makePanel = (): BrowserWindow => float(create('panel', { ...floating, width: STAGE.width, height: STAGE.height }), 'floating')
 export const makeQuick = (): BrowserWindow => float(create('quick', { ...floating, width: 640, height: 76 }), 'pop-up-menu')
 export const makeMain = (theme: 'larpers' | 'nerds'): BrowserWindow => {
   const area = screen.getPrimaryDisplay().workAreaSize

@@ -1,7 +1,8 @@
 @import '@fontsource-variable/inter/index.css';
-@import '@fontsource/pixelify-sans/400.css';
-@import '@fontsource/pixelify-sans/500.css';
 @import '@fontsource/jetbrains-mono/400.css';
+/* Pixelify's own numbers are hard to tell apart, so numbers come from a clearer pixel face. */
+@font-face { font-family: 'Pixel'; src: url('@fontsource/pixelify-sans/files/pixelify-sans-latin-500-normal.woff2') format('woff2'); font-weight: 400 700; }
+@font-face { font-family: 'Pixel'; src: url('@fontsource/jersey-10/files/jersey-10-latin-400-normal.woff2') format('woff2'); font-weight: 400 700; size-adjust: 128%; unicode-range: U+0030-0039, U+003A, U+002B; }
 
 :root {
   --sans: 'Inter Variable', system-ui, sans-serif;
@@ -20,7 +21,7 @@
 /* LARPERS: a dark room, one ember. Hard edges, rules instead of boxes, pixel headlines. */
 [data-theme='larpers'] {
   color-scheme: dark;
-  --display: 'Pixelify Sans', var(--mono);
+  --display: 'Pixel', var(--mono);
   --bg: #0b0a0a; --panel: #0b0a0a; --raise: #151312; --sunk: #171514; --line: #2b2825; --line2: #453f3a;
   --ink: #e4ded2; --soft: #a69e93; --faint: #8d857b; --hot: #f05a3c; --hot2: #ff7355; --on-hot: #140705; --tint: #251310; --good: #a9b98a; --bad: #ff8a73;
   --work: #2a2623; --study: #24272a; --meal: #2b271c; --workout: #351a13; --break: #1f231c; --personal: #211e1c; --journal: #2a1d22; --sleep: #141313; --task: #0b0a0a; --meeting: #1b2928;

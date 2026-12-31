@@ -1,106 +1,145 @@
 import './ui/base.css'
 import './ui/panel.css'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as PE, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { Showing } from '@shared/ipc'
-import type { Nudge } from '@shared/nudges'
-import { activeTask, focusLeft, forecast, inOrder, nextItem, overrun, remaining, spent, tasksFor, timeline, workoutFor } from '@shared/schedule'
+import { activeTask, focusLeft, forecast, inOrder, overrun, remaining, spent, tasksFor } from '@shared/schedule'
 import type { AppState } from '@shared/schema'
-import { clock, dayKey, duration, minutesOf } from '@shared/time'
-import { character, pick } from '@shared/voice'
-import { act, bridge, command, uid, useApp, useNow } from './ui/bridge'
-import { Btn, Icon, Toasts } from './ui/kit'
+import { clock, dayKey, duration } from '@shared/time'
+import { pick } from '@shared/voice'
+import { ringRadius, spokes, wordsAt, type Anchor } from '@shared/wheel'
+import { bridge, command, uid, useApp, useNow, useReduced } from './ui/bridge'
+import { Icon } from './ui/kit'
 
-const useAutoSize = (type: 'panel.size' | 'quick.size') => {
-  const ref = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    if (!ref.current) return
-    const ro = new ResizeObserver(() => { if (ref.current) void bridge.command({ type, height: Math.min(900, Math.max(40, Math.ceil(ref.current.getBoundingClientRect().height) + 20)) }) })
-    ro.observe(ref.current)
-    return () => ro.disconnect()
-  })
-  return ref
-}
+const mmss = (ms: number) => { const s = Math.max(0, Math.ceil(ms / 1000)), h = Math.floor(s / 3600); return `${h ? `${h}:` : ''}${String(Math.floor((s % 3600) / 60)).padStart(h ? 2 : 1, '0')}:${String(s % 60).padStart(2, '0')}` }
 
-const Bubble = ({ n }: { n: Nudge }) => <div className="float bubble" role="status">
-  <p>{n.text}</p>
-  <div className="row wrap">{n.buttons.map((b, i) => <Btn key={b.label} k={`sm ${i === 0 ? 'hot' : ''}`} onClick={() => void command({ type: 'nudge.press', key: n.key, index: i })}>{b.label}</Btn>)}</div>
-  <button type="button" className="shut" aria-label="Dismiss" onClick={() => void command({ type: 'nudge.press', key: n.key, index: -1 })}><Icon n="x" size={13} /></button>
-</div>
-
-const mmss = (ms: number) => { const s = Math.ceil(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` }
-
-const Now = ({ s, now }: { s: AppState; now: number }) => {
-  const v = s.settings.theme, h = s.settings.hour12, today = dayKey(now)
-  const t = activeTask(s), f = s.focus
-  const open = inOrder(tasksFor(s, today).filter(x => !x.doneAt))
-  const next = open.find(x => x !== t) ?? null
-  if (f?.kind === 'break') return <section><h2>Break</h2><p className="big num">{mmss(focusLeft(f, now))}</p><p className="soft small">{pick(v, 'Up. Away from the screen.', 'Stretch, sip, look out of a window.')}</p><div className="row"><Btn k="sm" onClick={() => void act({ type: 'focus.stop' })}>I'm back</Btn></div></section>
-  if (!t) return <section>
-    <h2>{open.length ? pick(v, 'Nothing is running', 'Ready to start?') : pick(v, 'All done', 'All done for today')}</h2>
-    {next ? <><p>{next.title}<span className="soft"> · {duration(next.minutes)}</span></p>{next.firstStep && <p className="soft small">First step: {next.firstStep}</p>}<div className="row wrap"><Btn k="hot sm" icon="play" onClick={() => void act({ type: 'focus.start', kind: 'tiny', minutes: 2, taskId: next.id })}>Just 2 minutes</Btn><Btn k="sm" onClick={() => void act({ type: 'task.start', id: next.id })}>Start it</Btn></div></> : <p className="soft small">{pick(v, 'Rest like you mean it, or type something below.', 'Type below to add something, or enjoy the quiet.')}</p>}
-  </section>
+interface Running { left: string; part: number; title: string; note: string }
+/** The one clock worth showing: the timer if there is one, otherwise the task in progress. */
+const running = (s: AppState, now: number): Running | null => {
+  const f = s.focus, t = activeTask(s)
+  if (f) {
+    const left = focusLeft(f, now), title = f.kind === 'break' ? 'Break' : s.tasks.find(x => x.id === f.taskId)?.title ?? 'Focus'
+    return { left: mmss(left), part: 1 - left / (f.minutes * 60_000), title, note: f.pausedAt ? 'Paused' : '' }
+  }
+  if (!t) return null
   const over = overrun(t, now)
-  return <section>
-    <div className="row between"><h2 className="cut">{t.title}</h2>{f && <span className="num clockface">{mmss(focusLeft(f, now))}</span>}</div>
-    <div className="bar"><i style={{ width: `${Math.min(100, (spent(t, now) / t.minutes) * 100)}%` }} /></div>
-    <p className="soft small num">{over > 0 ? `${duration(over)} over. Was due at ${clock(minutesOf(t.startedAt! + t.minutes * 60_000), h)}` : `${duration(Math.ceil(remaining(t, now)))} left, finish by ${clock(minutesOf(t.startedAt! + t.minutes * 60_000), h)}`}</p>
-    <div className="row wrap"><Btn k="hot sm" icon="check" onClick={() => void act({ type: 'task.done', id: t.id, done: true }, 'Done.')}>Done</Btn><Btn k="sm" onClick={() => void act({ type: 'task.extend', id: t.id, minutes: 15 })}>+15 min</Btn>{f ? <Btn k="sm" icon={f.pausedAt ? 'play' : 'pause'} aria-label={f.pausedAt ? 'Resume timer' : 'Pause timer'} onClick={() => void act({ type: f.pausedAt ? 'focus.resume' : 'focus.pause' })} /> : <Btn k="sm" icon="timer" onClick={() => void act({ type: 'focus.start', kind: 'focus', minutes: s.settings.focusMinutes, taskId: t.id })}>Focus</Btn>}<Btn k="sm bare" onClick={() => void act({ type: 'task.stop' })}>Stop</Btn></div>
-  </section>
+  return over > 0 ? { left: `+${mmss(over * 60_000)}`, part: 1, title: t.title, note: 'Over time' } : { left: mmss(remaining(t, now) * 60_000), part: spent(t, now) / t.minutes, title: t.title, note: '' }
 }
 
-const Panel = ({ s }: { s: AppState }) => {
-  const now = useNow()
-  const [tab, setTab] = useState<'today' | 'tools'>('today')
-  const [text, setText] = useState('')
-  const [said, setSaid] = useState('')
-  const [note, setNote] = useState(false)
-  const input = useRef<HTMLInputElement>(null)
-  const today = dayKey(now), v = s.settings.theme, t = activeTask(s)
-  const c = character(s.settings.mascot)
-  const open = tasksFor(s, today).filter(x => !x.doneAt), plan = forecast(s, now)
-  const next = nextItem(timeline(s, today).filter(i => i.type !== 'task'), minutesOf(now))
-  const w = workoutFor(s, today)
-  useEffect(() => { input.current?.focus() }, [tab, note])
-  useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === 'Escape') void command({ type: 'panel.close' }) }; addEventListener('keydown', k); return () => removeEventListener('keydown', k) }, [])
+const TICKS = 48
+const Ring = ({ a, part }: { a: Anchor; part: number }) => {
+  const r = a.size * 0.6 + 8, lit = Math.round(Math.min(1, Math.max(0, part)) * TICKS)
+  return <svg className="ring" style={{ left: a.x - r - 8, top: a.y - r - 8 }} width={2 * r + 16} height={2 * r + 16} aria-hidden>{Array.from({ length: TICKS }, (_, i) => { const t = (i / TICKS) * 2 * Math.PI - Math.PI / 2; return <rect key={i} data-lit={i < lit || undefined} x={-2} y={-r - 3.5} width="4" height="7" transform={`translate(${r + 8} ${r + 8}) rotate(${(t * 180) / Math.PI + 90})`} /> })}</svg>
+}
+
+/** Words with a strip of colour behind each line, and nothing around them. */
+const Words = ({ a, reach, children, live }: { a: Anchor; reach: number; children: ReactNode; live?: boolean }) => {
+  const w = wordsAt(a, { width: innerWidth, height: innerHeight }, reach)
+  const style: CSSProperties = { left: w.left, width: w.width, textAlign: w.align, ...(w.from === 'above' ? { bottom: innerHeight - w.y } : w.from === 'below' ? { top: w.y } : { top: Math.min(Math.max(w.y, 74), innerHeight - 74), translate: '0 -50%' }) }
+  return <div className="words" data-align={w.align} style={style} {...(live && { role: 'status' })}>{children}</div>
+}
+const Line = ({ k = '', children }: { k?: string; children: ReactNode }) => <p className={k}><span>{children}</span></p>
+const Clock = ({ r }: { r: Running }) => <><Line k="digits num">{r.left}</Line><Line k="under">{r.note ? `${r.note}. ${r.title}` : r.title}</Line></>
+
+interface Move { icon: string; label: string; go: () => void }
+const Actions = ({ s, a, now }: { s: AppState; a: Anchor; now: number }) => {
+  const v = s.settings.theme, set = s.settings, t = activeTask(s), f = s.focus, run = running(s, now)
+  const todo = inOrder(tasksFor(s, dayKey(now)).filter(x => !x.doneAt)), next = todo.find(x => x !== t)
+  const [out, setOut] = useState(false), [spin, setSpin] = useState(0), [held, setHeld] = useState(false)
+  const [hint, setHint] = useState(''), [said, setSaid] = useState(''), [typing, setTyping] = useState<'ask' | 'note' | null>(null), [text, setText] = useState('')
+  const input = useRef<HTMLInputElement>(null), grab = useRef<{ angle: number; spin: number; last: number; at: number; speed: number } | null>(null), wheel = useRef(0)
+  const reduced = useReduced()
+  const shut = () => void command({ type: 'panel.close' })
+  const does = (x: unknown, then = '') => { void bridge.act(x).then(r => { if (!r.ok) setSaid(r.message ?? 'That did not work.') }); if (then) setSaid(then); else shut() }
+  const write = (k: 'ask' | 'note', first = '') => { setTyping(k); setText(first); setSaid(''); setHint(''); setSpin(0) }
+  useEffect(() => { const id = requestAnimationFrame(() => requestAnimationFrame(() => setOut(true))); return () => cancelAnimationFrame(id) }, [])
+  useEffect(() => { input.current?.focus() }, [typing])
+
+  const focusMin = `Focus for ${set.focusMinutes} min`
+  const moves: Move[] = [
+    ...(f?.kind === 'break' ? [{ icon: 'play', label: "I'm back", go: () => does({ type: 'focus.stop' }) }, { icon: 'timer', label: focusMin, go: () => does({ type: 'focus.start', kind: 'focus', minutes: set.focusMinutes, taskId: t?.id ?? null }) }]
+      : t ? [{ icon: 'check', label: 'Done', go: () => does({ type: 'task.done', id: t.id, done: true }, next ? pick(v, `Done. Next: ${next.title}.`, `Lovely. ${next.title} is next.`) : pick(v, 'That was the last one. Respect.', 'All done. Lovely work.')) }, f ? { icon: f.pausedAt ? 'play' : 'pause', label: f.pausedAt ? 'Resume' : 'Pause', go: () => does({ type: f.pausedAt ? 'focus.resume' : 'focus.pause' }, f.pausedAt ? pick(v, 'Go.', 'Off we go.') : 'Paused.') } : { icon: 'timer', label: focusMin, go: () => does({ type: 'focus.start', kind: 'focus', minutes: set.focusMinutes, taskId: t.id }) }]
+        : [{ icon: 'play', label: next ? `Just 2 minutes of "${next.title}"` : 'Just 2 minutes', go: () => (next ? does({ type: 'focus.start', kind: 'tiny', minutes: 2, taskId: next.id }) : write('ask')) }, f ? { icon: 'stop', label: 'End the timer', go: () => does({ type: 'focus.stop' }) } : { icon: 'timer', label: focusMin, go: () => does({ type: 'focus.start', kind: 'focus', minutes: set.focusMinutes, taskId: next?.id ?? null }) }]),
+    { icon: 'chat', label: 'Ask or add', go: () => write('ask') },
+    { icon: 'camera', label: 'Take a screenshot', go: () => void command({ type: 'capture', mode: 'area' }) },
+    { icon: 'note', label: 'Write a note', go: () => write('note') },
+    t ? { icon: 'plus', label: '15 more minutes', go: () => does({ type: 'task.extend', id: t.id, minutes: 15 }, '15 more.') } : { icon: 'drop', label: 'I drank water', go: () => does({ type: 'care.water' }, pick(v, 'Good.', 'Cheers!')) },
+    { icon: 'cup', label: `Break for ${set.breakMinutes} min`, go: () => does({ type: 'focus.start', kind: 'break', minutes: set.breakMinutes, taskId: null }) },
+    { icon: 'out', label: 'Open the planner', go: () => void command({ type: 'open', page: 'today' }) }
+  ]
+  const n = moves.length, places = spokes(a, n, spin)
+  const step = a.dx && a.dy ? 24 : 30
+  const angle = (e: PE) => (Math.atan2(e.clientY - a.y, e.clientX - a.x) * 180) / Math.PI
+  /** Turns the ring until this action faces inward. */
+  const bring = (i: number) => { if (!places[i]!.show) setSpin(-(i % 2 ? (i + 1) / 2 : -i / 2)) }
+
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') { if (typing) { setTyping(null); setSaid('') } else shut(); return }
+      if (typing) return
+      if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { e.preventDefault(); setSpin(x => Math.round(x) + 1) }
+      else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { e.preventDefault(); setSpin(x => Math.round(x) - 1) }
+      // Just start typing
+      else if (e.key.length === 1 && e.key !== ' ' && !e.metaKey && !e.ctrlKey && !e.altKey) { e.preventDefault(); write('ask', e.key) }
+    }
+    addEventListener('keydown', k)
+    return () => removeEventListener('keydown', k)
+  })
   const send = async () => {
     const q = text.trim()
     if (!q) return
     setText('')
-    if (note) {
-      if (t) await act({ type: 'task.patch', id: t.id, patch: { notes: `${t.notes}${t.notes ? '\n' : ''}${q}` } })
-      else await act({ type: 'note.save', note: { id: uid(), text: q, pinned: false, taskId: null, createdAt: Date.now(), updatedAt: Date.now() } })
-      setNote(false); setSaid(t ? `Saved to "${t.title}".` : 'Noted.')
-      return
-    }
-    setSaid((await bridge.say(q)).text)
+    if (typing === 'ask') { setSaid((await bridge.say(q)).text); return }
+    const at = Date.now()
+    if (t) await bridge.act({ type: 'task.patch', id: t.id, patch: { notes: `${t.notes}${t.notes ? '\n' : ''}${q}` } })
+    else await bridge.act({ type: 'note.save', note: { id: uid(), text: q, pinned: false, taskId: null, createdAt: at, updatedAt: at } })
+    setTyping(null); setSaid(t ? `Saved to "${t.title}".` : 'Noted.')
   }
-  return <div className="float panel">
-    <div className="row between top"><strong>{s.settings.mascot === 'custom' ? s.settings.customFaceName : c.name}</strong><div className="row" style={{ gap: 2 }}><Btn k="bare sm" icon="moon" aria-label="Quiet mode" title={s.settings.quiet ? 'Quiet mode is on' : 'Quiet mode'} aria-pressed={s.settings.quiet} onClick={() => { void act({ type: 'settings.patch', patch: { quiet: !s.settings.quiet } }); setSaid(s.settings.quiet ? 'I will speak up again.' : 'Quiet. Tap the moon when you want me back.') }} /><Btn k="bare sm" icon="out" aria-label="Open the planner" title="Open the planner" onClick={() => void command({ type: 'open', page: 'today' })} /><Btn k="bare sm" icon="x" aria-label="Close" onClick={() => void command({ type: 'panel.close' })} /></div></div>
-    <div className="tabs" role="tablist"><button role="tab" aria-selected={tab === 'today'} onClick={() => setTab('today')}>Today</button><button role="tab" aria-selected={tab === 'tools'} onClick={() => setTab('tools')}>Tools</button></div>
-    {tab === 'today' ? <>
-      <Now s={s} now={now} />
-      <ul className="facts small">
-        <li><span>Left today</span><span className="num">{open.length ? `${open.length}, about ${duration(plan.workLeft)}` : 'Nothing'}</span></li>
-        {open.length > 0 && <li><span>Done around</span><span className="num">{clock(plan.finish, s.settings.hour12)}</span></li>}
-        {next && <li><span className="cut">{next.title}</span><span className="num">{clock(next.start, s.settings.hour12)}</span></li>}
-        {w && <li><button type="button" className="link" onClick={() => void command({ type: 'open', page: 'workout' })}>{w.name}</button><span>{s.sessions.some(x => x.day === today && x.finishedAt) ? 'Done' : 'Workout'}</span></li>}
-      </ul>
-    </> : <div className="tools">
-      {([['camera', 'Area', () => command({ type: 'capture', mode: 'area' })], ['screen', 'Screen', () => command({ type: 'capture', mode: 'screen' })], ['win', 'Window', () => command({ type: 'capture', mode: 'window' })], ['note', 'Note', async () => setNote(true)], ['timer', `${s.settings.focusMinutes} min`, () => act({ type: 'focus.start', kind: 'focus', minutes: s.settings.focusMinutes, taskId: t?.id ?? null })], ['cup', 'Break', () => act({ type: 'focus.start', kind: 'break', minutes: s.settings.breakMinutes, taskId: null })], ['drop', 'Water', async () => { await act({ type: 'care.water' }); setSaid(pick(v, 'Good.', 'Cheers!')) }], ['book', 'Journal', () => command({ type: 'open', page: 'journal' })]] as const).map(([i, l, f]) => <button key={l} type="button" onClick={() => void f()}><Icon n={i} size={20} />{l}</button>)}
-      {s.clips.length > 0 && <div className="clips">{s.clips.slice(0, 4).map(x => <button key={x.id} type="button" className="cut" title="Copy again" onClick={() => void command({ type: 'clip.copy', id: x.id })}>{x.text.trim().slice(0, 80)}</button>)}</div>}
-    </div>}
-    {said && <p className="said" role="status">{said}</p>}
-    <form className="row ask" onSubmit={e => { e.preventDefault(); void send() }}><input ref={input} aria-label={note ? 'Write a note' : 'Ask or add'} maxLength={500} placeholder={note ? (t ? `Note for "${t.title}"` : 'Write a note') : 'Ask, or add "gym at 6"'} value={text} onChange={e => setText(e.target.value)} /><Btn k="hot" icon="up" type="submit" aria-label="Send" /></form>
-    {!note && <div className="row wrap hints">{["What's left?", "I'm stuck", 'When am I done?'].map(q => <button key={q} type="button" className="tag" onClick={() => void bridge.say(q).then(r => setSaid(r.text))}>{q}</button>)}</div>}
-  </div>
+  const plan = forecast(s, now), reach = ringRadius(a) + 40, r = ringRadius(a)
+  return <>
+    {run && <Ring a={a} part={run.part} />}
+    {!typing && <svg className="track" data-solid width={innerWidth} height={innerHeight} aria-hidden>
+      <circle cx={a.x} cy={a.y} r={r} onWheel={e => { wheel.current += e.deltaY + e.deltaX; if (Math.abs(wheel.current) > 36) { const d = Math.sign(wheel.current); wheel.current = 0; setSpin(x => Math.round(x) + d) } }}
+        onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); grab.current = { angle: angle(e), spin, last: spin, at: performance.now(), speed: 0 }; setHeld(true) }}
+        onPointerMove={e => { const g = grab.current; if (!g) return; let d = angle(e) - g.angle; if (d > 180) d -= 360; if (d < -180) d += 360; const x = g.spin + d / step, t2 = performance.now(); g.speed = (x - g.last) / Math.max(8, t2 - g.at); g.last = x; g.at = t2; setSpin(x) }}
+        onPointerUp={() => { const g = grab.current; grab.current = null; setHeld(false); if (g) setSpin(Math.round(g.last + (reduced ? 0 : g.speed * 260))) }} /></svg>}
+    <div className="spokes" data-held={held || undefined}>{moves.map((m, i) => { const p = out && !typing ? places[i]! : { x: a.x, y: a.y, show: false, far: 9 }; return <button key={m.label.startsWith('Just 2') ? 'start' : m.label} type="button" data-solid className="spoke" data-first={i === 0 || undefined} data-show={p.show || undefined} aria-label={m.label} tabIndex={typing ? -1 : 0}
+      style={{ transform: `translate(${p.x - 24}px, ${p.y - 24}px) scale(${p.show ? 1 : 0.3})`, transitionDelay: held ? '0ms' : `${Math.min(4, p.far) * 26}ms` }} onPointerEnter={() => setHint(m.label)} onPointerLeave={() => setHint('')} onFocus={() => { setHint(m.label); bring(i) }} onBlur={() => setHint('')} onClick={() => { setHint(''); m.go() }}
+      onWheel={e => { wheel.current += e.deltaY + e.deltaX; if (Math.abs(wheel.current) > 36) { const d = Math.sign(wheel.current); wheel.current = 0; setSpin(x => Math.round(x) + d) } }}><i><Icon n={m.icon} size={21} /></i></button> })}</div>
+    <Words a={a} reach={typing ? a.size / 2 + 22 : reach} live>
+      {typing ? <>{said && <Line k="said">{said}</Line>}<form data-solid onSubmit={e => { e.preventDefault(); void send() }}><input ref={input} maxLength={typing === 'ask' ? 500 : 2000} aria-label={typing === 'ask' ? 'Ask or add' : 'Write a note'} placeholder={typing === 'ask' ? 'gym at 6, or what is left?' : t ? `Note for ${t.title}` : 'Write a note'} value={text} onChange={e => setText(e.target.value)} /></form></>
+        : hint ? <Line k="hint">{hint}</Line>
+          : said ? <Line k="said">{said}</Line>
+            : run ? <Clock r={run} />
+              : <><Line k="hint">{next ? next.title : todo.length ? '' : pick(v, 'Nothing left. Rest.', 'All clear today.')}</Line>{next && <Line k="under">{todo.length === 1 ? 'Last one' : `${todo.length} left`}, done around {clock(plan.finish, set.hour12)}</Line>}</>}
+    </Words>
+    {next && !run && !typing && <span className="vh">{duration(next.minutes)}</span>}
+  </>
 }
+
 const App = () => {
-  const s = useApp()
-  const [on, setOn] = useState<Showing>({ nudge: null, open: false })
+  const s = useApp(), now = useNow(250)
+  const [on, setOn] = useState<Showing>({ nudge: null, open: false, peek: false, anchor: null })
+  const solid = useRef(false)
   useEffect(() => { const off = bridge.onNudge(setOn); void bridge.begin().then(setOn); return off }, [])
-  const ref = useAutoSize('panel.size')
-  if (!s) return null
-  return <div ref={ref} className="pad">{on.nudge && <Bubble n={on.nudge} />}{on.open && <Panel s={s} />}<Toasts /></div>
+  // Only words and buttons catch the mouse. Everything between them belongs to the app underneath.
+  const live = on.open || on.nudge !== null
+  useEffect(() => {
+    const set = (v: boolean) => { if (v !== solid.current) { solid.current = v; void bridge.command({ type: 'panel.solid', solid: v }) } }
+    if (!live) { solid.current = false; return }
+    const move = (e: PointerEvent) => { if (e.buttons === 0) set(!!(e.target as Element | null)?.closest?.('[data-solid]')) }
+    addEventListener('pointermove', move)
+    return () => removeEventListener('pointermove', move)
+  }, [live])
+  const r = useMemo(() => (s ? running(s, now) : null), [s, now])
+  if (!s || !on.anchor) return null
+  const a = on.anchor, n = on.nudge
+  return <div className="stage" data-testid="stage">
+    {on.open ? <Actions s={s} a={a} now={now} /> : n ? <Words key={n.key} a={a} reach={a.size / 2 + 14} live>
+      <Line k="said">{n.text}</Line>
+      <div className="pills">{n.buttons.map((b, i) => <button key={b.label} type="button" data-solid className="pill" data-first={i === 0 || undefined} onClick={() => void command({ type: 'nudge.press', key: n.key, index: i })}>{b.label}</button>)}<button type="button" data-solid className="pill x" aria-label="Dismiss" onClick={() => void command({ type: 'nudge.press', key: n.key, index: -1 })}><Icon n="x" size={14} /></button></div>
+    </Words> : on.peek && r ? <><Ring a={a} part={r.part} /><Words a={a} reach={a.size * 0.6 + 30}><Clock r={r} /></Words></> : null}
+    {on.open && n && <div className="late"><Line k="said">{n.text}</Line><button type="button" data-solid className="pill" data-first onClick={() => void command({ type: 'nudge.press', key: n.key, index: 0 })}>{n.buttons[0]?.label ?? 'Okay'}</button></div>}
+  </div>
 }
 createRoot(document.getElementById('root')!).render(<App />)

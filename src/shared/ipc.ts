@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import type { AppState } from './schema'
 import type { Nudge } from './nudges'
+import type { Anchor } from './wheel'
 
 export type Role = 'main' | 'mascot' | 'panel' | 'quick' | 'capture'
 export const PAGES = ['today', 'planner', 'tasks', 'workout', 'journal', 'utilities', 'mascot', 'settings'] as const
@@ -11,7 +12,7 @@ export const Command = z.discriminatedUnion('type', [
   z.object({ type: z.literal('open'), page: z.enum(PAGES) }),
   z.object({ type: z.literal('panel.toggle') }),
   z.object({ type: z.literal('panel.close') }),
-  z.object({ type: z.literal('panel.size'), height: z.number().min(40).max(900) }),
+  z.object({ type: z.literal('panel.solid'), solid: z.boolean() }),
   z.object({ type: z.literal('quick.close') }),
   z.object({ type: z.literal('quick.size'), height: z.number().min(40).max(700) }),
   z.object({ type: z.literal('mascot.menu') }),
@@ -52,8 +53,8 @@ export interface Result { ok: boolean; message?: string; token?: string; undo?: 
 export interface CaptureInfo { mode: 'area' | 'window'; image?: string; windows?: Array<{ id: string; name: string; image: string }> }
 export interface Look { yaw: number; pitch: number; moving: number; side: 'left' | 'right'; held: boolean; asleep: boolean }
 
-/** What the mascot's card shows: a message, the full card, or both. */
-export interface Showing { nudge: Nudge | null; open: boolean }
+/** What appears around the mascot: a message, its actions, or a peek at the timer. */
+export interface Showing { nudge: Nudge | null; open: boolean; peek: boolean; anchor: Anchor | null }
 
 export interface Bridge {
   role: Role

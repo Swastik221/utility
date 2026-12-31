@@ -29,10 +29,3 @@ export const stepTo = (from: Point, to: Point, speed: number, max: number): { p:
   const k = Math.min(1, v / d)
   return { p: { x: from.x + dx * k, y: from.y + dy * k }, speed: v, done: false }
 }
-/** Places a card beside the mascot, on whichever side has room, fully on screen. */
-export const beside = (area: Rect, m: Rect, w: number, h: number): Point => {
-  const onRight = m.x + m.width / 2 > area.x + area.width / 2
-  const x = onRight ? m.x - w + 10 : m.x + m.width - 10
-  const y = m.y + m.height / 2 > area.y + area.height / 2 ? m.y + m.height - h - 8 : m.y + 8
-  return clampTo({ x: area.x + 6, y: area.y + 6, width: area.width - 12, height: area.height - 12 }, { x, y }, w, h)
-}

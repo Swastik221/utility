@@ -45,7 +45,7 @@ jobs:
           APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
       - run: node scripts/smoke.mjs
-        env: { SMOKE_SHOT: "smoke-${{ matrix.os }}.png", DESK_SHOT: "smoke-desk-${{ matrix.os }}.png" }
+        env: { SMOKE_SHOT: "smoke-${{ matrix.os }}.png", DESK_SHOT: "smoke-desk-${{ matrix.os }}.png", RING_SHOT: "smoke-ring-${{ matrix.os }}.png", REAL_POINTER: "1" }
       - if: runner.os == 'Windows'
         name: Install it like a customer, then run the installed copy
         shell: pwsh
