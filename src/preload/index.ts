@@ -16,6 +16,6 @@ const bridge = {
   say: (t: string) => ipcRenderer.invoke('say', t),
   capture: () => ipcRenderer.invoke('capture'),
   begin: () => ipcRenderer.invoke('begin'),
-  onState: on('state'), onNudge: on('nudge'), onLook: on('look'), onPage: on('page'), onReact: on('react')
+  onState: on('state'), onNudge: on('nudge'), onLook: on('look'), onPage: on('page'), onReact: on('react'), onFlush: on('flush')
 } as unknown as Bridge
 contextBridge.exposeInMainWorld('mascot', bridge)

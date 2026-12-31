@@ -90,7 +90,20 @@ const logFocus = (s: Core, now: number): Core => {
 }
 
 /** The only way state changes. Pure, so every rule here can be tested without opening a window. */
-export const reduce = (s: Core, a: Action, now: number, uid: () => string): Core => {
+export const reduce = (s: Core, a: Action, now: number, uid: () => string): Core => bounded(s, change(s, a, now, uid))
+
+/** Lists can never outgrow what the file format accepts, so a saved plan always opens again. Old finished tasks go first. */
+const bounded = (old: Core, s: Core): Core => {
+  if (s.tasks.length > 20_000 && s.tasks !== old.tasks) {
+    const spare = new Set([...s.tasks].filter(t => t.doneAt).sort((a, b) => a.doneAt! - b.doneAt!).slice(0, s.tasks.length - 20_000).map(t => t.id))
+    s = { ...s, tasks: s.tasks.filter(t => !spare.has(t.id)).slice(-50_000) }
+  }
+  const cut = <T,>(l: T[], n: number): T[] => (l.length > n ? l.slice(0, n) : l)
+  const next = { routine: cut(s.routine, 1000), workouts: cut(s.workouts, 500), sessions: cut(s.sessions, 50_000), notes: cut(s.notes, 50_000), shots: cut(s.shots, 50_000), journal: cut(s.journal, 50_000) }
+  return (Object.keys(next) as Array<keyof typeof next>).some(k => next[k] !== s[k]) ? { ...s, ...next } : s
+}
+
+const change = (s: Core, a: Action, now: number, uid: () => string): Core => {
   const today = dayKey(now)
   const patchTask = (tid: string, f: (t: Task) => Task): Core => ({ ...s, tasks: s.tasks.map(t => (t.id === tid ? f(t) : t)) })
 
@@ -214,7 +227,7 @@ export const reduce = (s: Core, a: Action, now: number, uid: () => string): Core
       return { ...started, focus: { kind: a.kind, startedAt: now, minutes: a.minutes, pausedAt: null, pausedFor: 0, taskId: task }, care: a.kind === 'break' ? { ...started.care, lastBreak: now } : started.care }
     }
     case 'focus.pause': return s.focus && !s.focus.pausedAt ? { ...s, focus: { ...s.focus, pausedAt: now } } : s
-    case 'focus.resume': return s.focus?.pausedAt ? { ...s, focus: { ...s.focus, pausedFor: s.focus.pausedFor + (now - s.focus.pausedAt), pausedAt: null } } : s
+    case 'focus.resume': return s.focus?.pausedAt ? { ...s, focus: { ...s.focus, pausedFor: s.focus.pausedFor + Math.max(0, now - s.focus.pausedAt), pausedAt: null } } : s
     case 'focus.stop': return logFocus(s, now)
 
     case 'care.water': return { ...s, care: { ...s.care, lastWater: now, snoozed: omit(s.care.snoozed, 'water') } }
@@ -236,7 +249,7 @@ const omit = <T,>(o: Record<string, T>, k: string): Record<string, T> => {
 /** Pausing a task keeps the time already spent by shrinking what is left. */
 const bank = (s: Core, now: number): Core => ({
   ...s,
-  tasks: s.tasks.map(t => (t.startedAt !== null && !t.doneAt ? { ...t, startedAt: null, minutes: Math.max(5, Math.round(t.minutes - (now - t.startedAt) / 60_000)) } : t))
+  tasks: s.tasks.map(t => (t.startedAt !== null && !t.doneAt ? { ...t, startedAt: null, minutes: Math.min(1440, Math.max(5, Math.round(t.minutes - Math.max(0, now - t.startedAt) / 60_000))) } : t))
 })
 
 /** Copied text joins the history; a repeat moves to the top instead of appearing twice. */
@@ -252,3 +265,29 @@ export const pruneClips = (clips: Clip[], now: number, keepDays: number): Clip[]
 }
 
 export { tasksFor }
+
+const LISTS = ['routine', 'tasks', 'workouts', 'sessions', 'notes', 'quotes', 'journal'] as const
+/** Reverses one past change and leaves everything done since then alone. */
+export const revert = (now: Core, before: Core, after: Core): Core => {
+  let out: Core = now
+  for (const k of LISTS) {
+    const a = before[k] as Array<{ id: string }>, b = after[k] as Array<{ id: string }>
+    if (a === b) continue
+    const was = new Map(a.map(x => [x.id, x])), then = new Map(b.map(x => [x.id, x]))
+    const back = a.filter(x => then.get(x.id) !== x), added = new Set(b.filter(x => !was.has(x.id)).map(x => x.id))
+    const list = (now[k] as Array<{ id: string }>).filter(x => !added.has(x.id)).map(x => back.find(y => y.id === x.id) ?? x)
+    const have = new Set(list.map(x => x.id))
+    // Removed items return to where they were, as closely as the current list allows
+    for (const x of back) if (!have.has(x.id)) { const next = a.slice(a.indexOf(x) + 1).find(y => have.has(y.id)); const at = next ? list.findIndex(y => y.id === next.id) : list.length; list.splice(at, 0, x); have.add(x.id) }
+    out = { ...out, [k]: list } as Core
+  }
+  if (before.days !== after.days) {
+    const days = { ...out.days }
+    for (const d of new Set([...Object.keys(before.days), ...Object.keys(after.days)])) if (before.days[d] !== after.days[d]) { if (before.days[d]) days[d] = before.days[d]; else delete days[d] }
+    out = { ...out, days }
+  }
+  // Only one task can run at a time, whatever was restored
+  const running = out.tasks.filter(t => t.startedAt !== null && !t.doneAt)
+  if (running.length > 1) { const keep = activeTask(now)?.id ?? running[0]!.id; out = { ...out, tasks: out.tasks.map(t => (t.startedAt !== null && t.id !== keep ? { ...t, startedAt: null } : t)) } }
+  return out
+}

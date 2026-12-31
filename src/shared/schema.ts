@@ -90,13 +90,13 @@ export const Care = z.object({
 
 export const Persisted = z.object({
   version: z.literal(1), settings: Settings,
-  routine: z.array(RoutineBlock).max(200), days: z.record(key, z.array(Block).max(100)),
-  tasks: z.array(Task).max(5000), workouts: z.array(Workout).max(200), sessions: z.array(Session).max(5000),
-  notes: z.array(Note).max(5000), shots: z.array(Shot).max(5000), quotes: z.array(Quote).max(500),
+  routine: z.array(RoutineBlock).max(1000), days: z.record(key, z.array(Block).max(1000)),
+  tasks: z.array(Task).max(50_000), workouts: z.array(Workout).max(500), sessions: z.array(Session).max(50_000),
+  notes: z.array(Note).max(50_000), shots: z.array(Shot).max(50_000), quotes: z.array(Quote).max(1000),
   focus: Focus.nullable(), focusLog: z.array(FocusLog).max(20_000), care: Care
 })
 /** Kept in separately encrypted files, never in the main one. */
-export const Secrets = z.object({ version: z.literal(1), journal: z.array(JournalEntry).max(20_000), clips: z.array(Clip).max(500), calendarUrl: z.string().max(2000),
+export const Secrets = z.object({ version: z.literal(1), journal: z.array(JournalEntry).max(50_000), clips: z.array(Clip).max(500), calendarUrl: z.string().max(2000),
   passcode: z.object({ salt: z.string().max(100), hash: z.string().max(200) }).nullable()
 })
 

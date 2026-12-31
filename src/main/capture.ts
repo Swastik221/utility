@@ -8,7 +8,13 @@ import { mediaDir } from './store'
 import { create } from './windows'
 
 const mac = process.platform === 'darwin'
-export const screenAllowed = (): boolean => !mac || !['denied', 'restricted'].includes(systemPreferences.getMediaAccessStatus('screen'))
+/** On a Mac, asking for the screen once is what makes the system show its own permission question and list the app. */
+export const screenAllowed = async (): Promise<boolean> => {
+  const ok = () => !mac || systemPreferences.getMediaAccessStatus('screen') === 'granted'
+  if (ok()) return true
+  try { await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 16, height: 16 } }) } catch { /* the answer comes from the status */ }
+  return ok()
+}
 export const openScreenSettings = () => shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture')
 
 const grab = async (d: Display): Promise<NativeImage> => {
@@ -74,7 +80,8 @@ export class Capture {
     if (!this.info?.windows?.some(w => w.id === id)) return
     const max = screen.getAllDisplays().reduce((m, d) => ({ width: Math.max(m.width, d.size.width * d.scaleFactor), height: Math.max(m.height, d.size.height * d.scaleFactor) }), { width: 0, height: 0 })
     this.win?.hide()
-    const src = (await desktopCapturer.getSources({ types: ['window'], thumbnailSize: { width: Math.round(max.width), height: Math.round(max.height) } })).find(s => s.id === id)
+    const all = await desktopCapturer.getSources({ types: ['window'], thumbnailSize: { width: Math.round(max.width), height: Math.round(max.height) } }).catch(() => [])
+    const src = all.find(s => s.id === id)
     this.end(src && !src.thumbnail.isEmpty() ? src.thumbnail : null)
   }
   cancel(): void { this.end(null) }

@@ -51,6 +51,6 @@ export const MascotPage = () => {
       <Toggle label="Wander along the edges" hint="Turn this off and they stay where you put them." on={set.wander} set={wander => put({ wander })} />
       <Toggle label="Quiet mode" hint="No messages until you turn it off." on={set.quiet} set={quiet => put({ quiet })} />
       <Toggle label="Hide from screen sharing and recordings" hint="You still see them. Most meeting and recording apps will not." on={set.hideFromCapture} set={hideFromCapture => put({ hideFromCapture })} /></div>
-    {token && <Cropper token={token} close={() => setToken(null)} />}
+    {token && <Cropper token={token} close={() => { void command({ type: 'image.drop', token }, true); setToken(null) }} />}
   </div>
 }

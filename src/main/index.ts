@@ -4,7 +4,7 @@ import { existsSync } from 'node:fs'
 import { readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { z } from 'zod'
-import { Action, addClip, pruneClips, reduce, UNDOABLE, type Core } from '@shared/actions'
+import { Action, addClip, pruneClips, reduce, revert, UNDOABLE, type Core } from '@shared/actions'
 import { answer } from '@shared/assistant'
 import { Command, type Page, type Result, type Role } from '@shared/ipc'
 import { focusEnded, nextNudge, type Nudge } from '@shared/nudges'
@@ -36,7 +36,7 @@ const uid = () => randomUUID()
 
 function start(): void {
   lockDown()
-  const store = new Store()
+  const store = new Store(failing => { notice = failing ? 'Your changes cannot be saved right now. Check that the disk is not full. Mascot keeps trying, so please leave it open.' : null; broadcast() })
   const loaded = store.load(Date.now())
   let core: Core = { ...loaded.state, journal: loaded.secrets.journal, clips: pruneClips(loaded.secrets.clips, Date.now(), loaded.state.settings.clipboard.keepDays), meetings: [] }
   let calendarUrl = loaded.secrets.calendarUrl
@@ -47,7 +47,8 @@ function start(): void {
   let blockedUntil = 0
   let shortcutErrors: string[] = []
   let notice = loaded.warning ?? (store.encrypted ? null : 'This computer cannot encrypt files right now, so your journal and clipboard history will not be saved. Everything else works.')
-  let history: Core[] = []
+  let history: Array<{ id: number; before: Core; after: Core; whole?: boolean }> = []
+  let undoId = 0
   let nudge: Nudge | null = null
   let nudgeTimer: NodeJS.Timeout | null = null
   let main: BrowserWindow | null = null
@@ -55,6 +56,7 @@ function start(): void {
   let quick: BrowserWindow | null = null
   let panelOpen = false
   let quitting = false
+  let ready = false
   let firstPage: Page | null = null
   let quickPage: Page = 'today'
   let queued = false
@@ -96,22 +98,33 @@ function start(): void {
     if (a.type.startsWith('journal.') && !unlocked) return { ok: false, message: 'The journal is locked.' }
     const next = reduce(core, a, Date.now(), uid)
     if (next === core) return { ok: true }
-    if (UNDOABLE.has(a.type)) history = [...history, before].slice(-20)
+    if (UNDOABLE.has(a.type)) history = [...history, { id: ++undoId, before, after: next }].slice(-20)
     commit(next)
     if (a.type === 'task.done' && a.done) react('happy')
     if (a.type === 'session.finish') react('happy')
     if (a.type === 'note.save') react('eat')
     if (a.type === 'shot.remove') { const shot = before.shots.find(s => s.id === a.id); if (shot) void rm(join(mediaDir('shots'), shot.file), { force: true }) }
     if (a.type === 'focus.start') { nudge = null; showNudge(null) }
-    return { ok: true, undo: UNDOABLE.has(a.type) }
+    return UNDOABLE.has(a.type) ? { ok: true, undo: undoId } : { ok: true }
   }
-  const undo = (): Result => {
-    const last = history.pop()
-    if (!last) return { ok: false, message: 'Nothing to undo.' }
-    // Settings and live meetings stay as they are now; only the plan goes back.
-    commit({ ...last, settings: core.settings, meetings: core.meetings, clips: core.clips, shots: core.shots, journal: unlocked ? last.journal : core.journal })
+  const undo = (id: number): Result => {
+    const last = history.find(h => h.id === id)
+    if (!last) return { ok: false, message: 'That can no longer be undone.' }
+    history = history.filter(h => h !== last)
+    // A restored backup is swapped back whole. Anything else reverses just that one change.
+    const next = last.whole ? { ...last.before, meetings: core.meetings } : revert(core, last.before, last.after)
+    commit(unlocked ? next : { ...next, journal: core.journal })
     return { ok: true, message: 'Undone.' }
   }
+  // Words still being typed are saved before the journal locks or the app closes.
+  let flushed: (() => void) | null = null
+  const settle = (): Promise<void> => new Promise(done => {
+    if (!main || main.isDestroyed() || main.webContents.isLoading()) return done()
+    const t = setTimeout(() => flushed?.(), 700)
+    flushed = () => { clearTimeout(t); flushed = null; done() }
+    main.webContents.send('flush')
+  })
+  const lockUp = async () => { if (!passcode || !unlocked) return; await settle(); unlocked = false; broadcast() }
   const react = (r: 'happy' | 'eat') => mascot.win?.webContents.send('react', r)
 
   // ---------- Windows ----------
@@ -121,7 +134,8 @@ function start(): void {
       main = makeMain(core.settings.theme)
       const w = main
       w.once('ready-to-show', () => w.show())
-      w.on('close', e => { if (!quitting && (mac || mascot.out)) { e.preventDefault(); w.hide(); if (passcode) { unlocked = false; broadcast() } } })
+      w.on('close', e => { if (!quitting && (mac || mascot.out)) { e.preventDefault(); w.hide(); void lockUp() } })
+      w.on('session-end', () => { ready = true; store.flush(true) })
       w.on('closed', () => { main = null; if (!mac && !mascot.out && !quitting) app.quit() })
       return
     }
@@ -135,6 +149,7 @@ function start(): void {
     const p = beside(mascot.area(), mascot.bounds(), b.width, b.height)
     if (p.x !== b.x || p.y !== b.y) panel.setBounds({ ...p, width: b.width, height: b.height })
   }
+  const showing = () => ({ nudge, open: panelOpen })
   const showPanel = (focus: boolean) => {
     if (!mascot.out) return
     if (!panel || panel.isDestroyed()) {
@@ -142,10 +157,10 @@ function start(): void {
       const p = panel
       p.setContentProtection(core.settings.hideFromCapture)
       p.on('closed', () => { panel = null; panelOpen = false })
-      p.once('ready-to-show', () => { p.webContents.send('nudge', panelOpen ? null : nudge); placePanel(); if (panelOpen) { p.show(); p.focus() } else if (nudge) p.showInactive() })
+      p.once('ready-to-show', () => { placePanel(); if (panelOpen) { p.show(); p.focus() } else if (nudge) p.showInactive() })
       return
     }
-    panel.webContents.send('nudge', panelOpen ? null : nudge)
+    panel.webContents.send('nudge', showing())
     placePanel()
     if (focus) { panel.show(); panel.focus() } else panel.showInactive()
   }
@@ -155,9 +170,9 @@ function start(): void {
     if (nudgeTimer) clearTimeout(nudgeTimer)
     nudgeTimer = null
     nudge = n
-    mascot.win?.webContents.send('nudge', n)
-    if (!n) { if (!panelOpen) panel?.hide(); else panel?.webContents.send('nudge', null); return }
-    if (!panelOpen) showPanel(false)
+    mascot.win?.webContents.send('nudge', showing())
+    if (!n) { if (!panelOpen) panel?.hide(); else panel?.webContents.send('nudge', showing()); return }
+    if (panelOpen) panel?.webContents.send('nudge', showing()); else showPanel(false)
     nudgeTimer = setTimeout(() => showNudge(null), n.kind === 'meeting' || n.kind === 'focus' ? 120_000 : 45_000)
   }
   const callMascot = (out: boolean) => {
@@ -203,7 +218,7 @@ function start(): void {
     if (shown !== mascot.out) callMascot(shown)
     else if (shown && old && (old.mascotSize !== s.mascotSize)) { mascot.hide(); callMascot(true) }
     if (old && old.hideFromCapture !== s.hideFromCapture) for (const w of [mascot.win, panel]) w?.setContentProtection(s.hideFromCapture)
-    if (app.isPackaged && (!old || old.launchAtLogin !== s.launchAtLogin)) app.setLoginItemSettings({ openAtLogin: s.launchAtLogin })
+    if (app.isPackaged && (!old || old.launchAtLogin !== s.launchAtLogin)) app.setLoginItemSettings({ openAtLogin: s.launchAtLogin, args: ['--at-login'] })
     if (old && old.quiet !== s.quiet && s.quiet) showNudge(null)
     if (!old || old.clipboard.enabled !== s.clipboard.enabled) void safeRead().then(t => { lastClip = t })
   }
@@ -244,7 +259,7 @@ function start(): void {
   // ---------- Utilities ----------
   const takeShot = async (mode: 'screen' | 'area' | 'window'): Promise<Result> => {
     if (capture.busy) return { ok: false, message: 'A capture is already open.' }
-    if (!screenAllowed()) return { ok: false, message: 'Your Mac is blocking screenshots for this app. Open System Settings, allow Mascot under Screen Recording, then try again.' }
+    if (!await screenAllowed()) return { ok: false, message: 'Your Mac needs your permission first. In System Settings, open Privacy and Security, then Screen Recording, and switch on Mascot. Then open Mascot again.' }
     if (panelOpen) { panelOpen = false; panel?.hide() }
     quick?.hide()
     try {
@@ -268,7 +283,7 @@ function start(): void {
   const safeRead = async (): Promise<string> => { try { return (await clipboard.readText()).slice(0, 50_001) } catch { return '' } }
   // Password managers mark what they copy. Anything marked is never read into the history.
   const isMarked = async (): Promise<boolean> => {
-    const kinds = mac ? ['org.nspasteboard.ConcealedType', 'org.nspasteboard.TransientType'] : ['ExcludeClipboardContentFromMonitorProcessing', 'Clipboard Viewer Ignore']
+    const kinds = mac ? ['org.nspasteboard.ConcealedType', 'org.nspasteboard.TransientType'] : ['ExcludeClipboardContentFromMonitorProcessing', 'CanIncludeInClipboardHistory', 'Clipboard Viewer Ignore']
     for (const k of kinds) { try { if (await clipboard.has(`electron application/osclipboard;format="${k}"`)) return true } catch { /* format unknown on this system */ } }
     return false
   }
@@ -370,7 +385,7 @@ function start(): void {
       }
       case 'calendar.disconnect': calendarUrl = ''; calendar = { connected: false, host: '', checkedAt: null, error: null }; core = { ...core, meetings: [] }; store.save(undefined, secrets()); broadcast(); return { ok: true, message: 'Disconnected.' }
       case 'calendar.refresh': return refreshCalendar()
-      case 'journal.lock': unlocked = passcode === null; broadcast(); return { ok: true }
+      case 'journal.lock': await lockUp(); return { ok: true }
       case 'journal.unlock': {
         const w = wait()
         if (w) return w
@@ -433,12 +448,13 @@ function start(): void {
           if (raw.app !== 'mascot') throw new Error()
           const state = parseState(raw.state)
           const journal = Secrets.shape.journal.parse(raw.journal)
-          history = [...history, core].slice(-20)
+          const before = core
           // Pictures are not part of a backup, so only ones still on this computer are kept.
           const has = (kind: 'shots' | 'images', f: string | null) => f !== null && existsSync(join(mediaDir(kind), f))
           const s = state.settings
           commit({ ...core, ...state, journal, shots: state.shots.filter(x => has('shots', x.file)), settings: { ...s, customFace: has('images', s.customFace) ? s.customFace : null, mascot: s.mascot === 'custom' && !has('images', s.customFace) ? 'ronin' : s.mascot, coverFile: has('images', s.coverFile) ? s.coverFile : null, cover: s.cover === 'custom' && !has('images', s.coverFile) ? 'generated' : s.cover } })
-          return { ok: true, message: 'Backup restored.', undo: true }
+          history = [{ id: ++undoId, before, after: core, whole: true }]
+          return { ok: true, message: 'Backup restored.', undo: undoId }
         } catch { return { ok: false, message: 'That file is not a Mascot backup, so nothing was changed.' } }
       }
       case 'journal.export': {
@@ -471,7 +487,9 @@ function start(): void {
         } catch { return { ok: false, message: 'Could not check for updates. Try again later.' } }
       }
       case 'notice.close': notice = null; broadcast(); return { ok: true }
-      case 'undo': return undo()
+      case 'undo': return undo(c.id)
+      case 'flushed': flushed?.(); return { ok: true }
+      case 'image.drop': { const f = picks.get(c.token); picks.delete(c.token); if (f) await dropImage(f); return { ok: true } }
     }
   }
   const pickSecrets = () => { const { journal, clips } = emptySecrets(); return { journal, clips } }
@@ -516,7 +534,8 @@ function start(): void {
   })
   ipcMain.handle('begin', e => {
     const role = guard(e)
-    return { nudge: role === 'mascot' || (role === 'panel' && !panelOpen) ? nudge : null, page: role === 'main' ? firstPage : role === 'quick' ? quickPage : null }
+    const card = role === 'mascot' || role === 'panel'
+    return { nudge: card ? nudge : null, open: card && panelOpen, page: role === 'main' ? firstPage : role === 'quick' ? quickPage : null }
   })
   ipcMain.handle('capture', e => (guard(e) === 'capture' ? capture.current() : null))
 
@@ -530,9 +549,10 @@ function start(): void {
       if (n && mascot.out) showNudge(n)
       return
     }
-    if (!mascot.out || nudge || panelOpen || capture.busy) return
+    if (!mascot.out || nudge || capture.busy) return
     const n = nextNudge(core, now, powerMonitor.getSystemIdleTime())
-    if (n) { act({ type: 'care.seen', key: n.key, nudge: true }); showNudge(n) }
+    // With the card open only a meeting may interrupt. Anything else waits until it is closed.
+    if (n && (!panelOpen || n.kind === 'meeting')) { act({ type: 'care.seen', key: n.key, nudge: true }); showNudge(n) }
   }
   let away = 0
   setInterval(tick, 1000)
@@ -546,9 +566,10 @@ function start(): void {
     if (kept.length !== core.clips.length) commit({ ...core, clips: kept })
   }, 30_000)
   setInterval(() => void refreshCalendar(), 10 * 60_000)
-  const lockUp = () => { if (passcode && unlocked) { unlocked = false; broadcast() } }
-  powerMonitor.on('lock-screen', lockUp)
-  powerMonitor.on('suspend', () => { lockUp(); store.flush() })
+  powerMonitor.on('lock-screen', () => void lockUp())
+  powerMonitor.on('suspend', () => void lockUp().then(() => store.flush()))
+  // The system is going down: save now and do not hold it up.
+  powerMonitor.on('shutdown', () => { ready = true; store.flush(true) })
   powerMonitor.on('resume', () => { act({ type: 'care.break' }); void refreshCalendar() })
   screen.on('display-removed', () => mascot.rescue())
   screen.on('display-metrics-changed', () => mascot.rescue())
@@ -564,11 +585,18 @@ function start(): void {
   app.on('second-instance', () => openMain())
   app.on('activate', () => { if (!main?.isVisible()) openMain() })
   app.on('window-all-closed', () => { if (!mac) app.quit() })
-  app.on('before-quit', () => { quitting = true; store.flush(true) })
+  app.on('before-quit', e => {
+    quitting = true
+    if (ready) return store.flush(true)
+    e.preventDefault()
+    void settle().then(() => { ready = true; app.quit() })
+  })
   app.on('will-quit', () => { globalShortcut.unregisterAll(); store.flush(true) })
   makeTray()
   applySettings()
-  const hidden = app.getLoginItemSettings().wasOpenedAtLogin && mascot.out
+  // Opened by the system at sign-in: only the mascot appears, if it was out.
+  const hidden = (process.argv.includes('--at-login') || app.getLoginItemSettings().wasOpenedAtLogin) && mascot.out
+  if (!loaded.warning) store.sweep([core.settings.customFace, core.settings.coverFile])
   if (!hidden) openMain()
   void refreshCalendar()
 }

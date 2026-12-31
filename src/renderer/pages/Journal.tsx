@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { MOODS, type JournalEntry, type Mood } from '@shared/schema'
 import { addDays, dayKey, daysBetween, fromKey, longDate, shortDate, weekday } from '@shared/time'
 import { pick } from '@shared/voice'
@@ -36,6 +36,9 @@ const Entry = ({ day, today }: { day: string; today: string }) => {
 export const Journal = () => {
   const s = useState$(), today = dayKey(useNow(60_000))
   const [day, setDay] = useState(today), [q, setQ] = useState(''), [month, setMonth] = useState(today.slice(0, 7)), [fav, setFav] = useState(false)
+  // Left open overnight, the page moves on to the new day
+  const was = useRef(today)
+  useEffect(() => { if (was.current !== today) { if (day === was.current) { setDay(today); setMonth(today.slice(0, 7)) } was.current = today } }, [today, day])
   if (s.journalLocked) return <Lock />
   const first = `${month}-01`, pad = (weekday(first) + 6) % 7, has = new Map(s.journal.map(e => [e.day, e]))
   const cells = Array.from({ length: 42 }, (_, i) => addDays(first, i - pad)).filter((k, i) => i < 35 || k.startsWith(month))

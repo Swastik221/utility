@@ -48,7 +48,7 @@ export const Modal = ({ title, close, children, wide }: { title: string; close: 
 }
 export const Toasts = () => {
   const list = useToasts()
-  return <div className="toasts" aria-live="polite">{list.map(t => <div key={t.id} className="float toast row" data-bad={t.bad || undefined}><span className="grow">{t.text}</span>{t.undo && <Btn k="sm" onClick={() => { closeToast(t.id); void command({ type: 'undo' }) }}>Undo</Btn>}<Btn k="bare sm" icon="x" aria-label="Dismiss" onClick={() => closeToast(t.id)} /></div>)}</div>
+  return <div className="toasts" aria-live="polite">{list.map(t => <div key={t.id} className="float toast row" data-bad={t.bad || undefined}><span className="grow">{t.text}</span>{t.undo !== undefined && <Btn k="sm" onClick={() => { closeToast(t.id); void command({ type: 'undo', id: t.undo! }) }}>Undo</Btn>}<Btn k="bare sm" icon="x" aria-label="Dismiss" onClick={() => closeToast(t.id)} /></div>)}</div>
 }
 export const Head = ({ title, sub, children }: { title: string; sub?: string; children?: ReactNode }) => <header className="head"><div className="grow"><h1>{title}</h1>{sub && <p className="soft">{sub}</p>}</div><div className="row wrap">{children}</div></header>
 export const Tags = ({ value, set, label = 'Tags' }: { value: string[]; set: (v: string[]) => void; label?: string }) => {

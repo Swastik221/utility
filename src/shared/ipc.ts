@@ -42,13 +42,18 @@ export const Command = z.discriminatedUnion('type', [
   z.object({ type: z.literal('update.check') }),
   z.object({ type: z.literal('screen.permission') }),
   z.object({ type: z.literal('notice.close') }),
-  z.object({ type: z.literal('undo') })
+  z.object({ type: z.literal('image.drop'), token: z.string().max(64) }),
+  z.object({ type: z.literal('flushed') }),
+  z.object({ type: z.literal('undo'), id: z.number().int() })
 ])
 export type Command = z.infer<typeof Command>
-export interface Result { ok: boolean; message?: string; token?: string; undo?: boolean; update?: boolean }
+export interface Result { ok: boolean; message?: string; token?: string; undo?: number; update?: boolean }
 
 export interface CaptureInfo { mode: 'area' | 'window'; image?: string; windows?: Array<{ id: string; name: string; image: string }> }
 export interface Look { yaw: number; pitch: number; moving: number; side: 'left' | 'right'; held: boolean; asleep: boolean }
+
+/** What the mascot's card shows: a message, the full card, or both. */
+export interface Showing { nudge: Nudge | null; open: boolean }
 
 export interface Bridge {
   role: Role
@@ -58,9 +63,11 @@ export interface Bridge {
   say(text: string): Promise<{ text: string }>
   capture(): Promise<CaptureInfo | null>
   /** What a window missed while it was still loading. */
-  begin(): Promise<{ nudge: Nudge | null; page: Page | null }>
+  begin(): Promise<Showing & { page: Page | null }>
   onState(f: (s: AppState) => void): () => void
-  onNudge(f: (n: Nudge | null) => void): () => void
+  onNudge(f: (n: Showing) => void): () => void
+  /** Asks a window to save whatever is still being typed. */
+  onFlush(f: () => void): () => void
   onLook(f: (l: Look) => void): () => void
   onPage(f: (p: Page) => void): () => void
   onReact(f: (r: 'happy' | 'eat') => void): () => void

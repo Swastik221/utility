@@ -57,6 +57,9 @@ export const Planner = () => {
   const allDay = s.meetings.filter(m => m.allDay && m.start <= new Date(`${day}T12:00`).getTime() && m.end >= new Date(`${day}T12:00`).getTime())
   useEffect(() => { if (box.current) box.current.scrollTop = Math.max(0, (routine || day !== today ? (items[0]?.start ?? 420) - 30 : minutesOf(Date.now()) - 120) * PX) }, [day, mode, wd])
 
+  const was = useRef(today)
+  useEffect(() => { if (was.current !== today) { if (day === was.current) setDay(today); was.current = today } }, [today, day])
+
   const write = (i: Item, start: number, end: number) => {
     if (i.type === 'task') return void act({ type: 'task.patch', id: i.id, patch: { start, minutes: end - start } })
     if (routine) { const b = s.routine.find(x => x.id === i.id); if (b) void act({ type: 'routine.save', block: { ...b, start, length: end - start } }); return }

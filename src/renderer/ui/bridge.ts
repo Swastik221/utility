@@ -21,11 +21,11 @@ const paint = (s: AppState) => {
 export const useApp = (): AppState | null => useSyncExternalStore(f => { subs.add(f); return () => subs.delete(f) }, () => state)
 export const useState$ = (): AppState => { const s = useApp(); if (!s) throw new Error('not ready'); return s }
 
-export interface Toast { id: number; text: string; undo: boolean; bad: boolean }
+export interface Toast { id: number; text: string; undo: number | undefined; bad: boolean }
 let toasts: Toast[] = []
 const toastSubs = new Set<() => void>()
 let n = 0
-export const toast = (text: string, undo = false, bad = false) => {
+export const toast = (text: string, undo?: number, bad = false) => {
   const id = ++n
   toasts = [...toasts.slice(-2), { id, text, undo, bad }]
   toastSubs.forEach(f => f())
@@ -36,8 +36,10 @@ export const useToasts = (): Toast[] => useSyncExternalStore(f => { toastSubs.ad
 
 /** Sends a change. `said` is shown with an Undo button when the change can be undone. */
 export const act = async (a: Action, said?: string): Promise<Result> => {
-  const r = await bridge.act(a)
-  if (!r.ok) toast(r.message ?? 'That could not be saved.', false, true)
+  const sent = bridge.act(a)
+  saving = [...saving.slice(-20), sent]
+  const r = await sent
+  if (!r.ok) toast(r.message ?? 'That could not be saved.', undefined, true)
   else if (said) toast(said, r.undo)
   return r
 }
@@ -60,17 +62,26 @@ export const useNow = (ms = 1000): number => {
   return now
 }
 
+const drafts = new Set<() => void>()
+let saving: Promise<unknown>[] = []
+bridge.onFlush(() => { drafts.forEach(f => f()); void Promise.allSettled(saving).then(() => { saving = []; void bridge.command({ type: 'flushed' }) }) })
+
 /** Keeps typing instant and saves a moment after the last key, and always on leaving. The third value drops an unsaved draft, for use before deleting. */
 export const useDraft = <T,>(value: T, save: (v: T) => void, ms = 500): [T, (v: T) => void, () => void] => {
   const [draft, setDraft] = useState(value)
   const pending = useRef<{ v: T } | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const since = useRef(0)
   const saver = useRef(save)
   saver.current = save
   const flush = useCallback(() => { clearTimeout(timer.current); if (pending.current) { const { v } = pending.current; pending.current = null; saver.current(v) } }, [])
   useEffect(() => { if (!pending.current) setDraft(value) }, [value])
-  useEffect(() => { window.addEventListener('blur', flush); window.addEventListener('pagehide', flush); return () => { window.removeEventListener('blur', flush); window.removeEventListener('pagehide', flush); flush() } }, [flush])
-  return [draft, useCallback((v: T) => { setDraft(v); pending.current = { v }; clearTimeout(timer.current); timer.current = setTimeout(flush, ms) }, [flush, ms]), useCallback(() => { clearTimeout(timer.current); pending.current = null }, [])]
+  useEffect(() => { drafts.add(flush); window.addEventListener('blur', flush); window.addEventListener('pagehide', flush); return () => { drafts.delete(flush); window.removeEventListener('blur', flush); window.removeEventListener('pagehide', flush); flush() } }, [flush])
+  return [draft, useCallback((v: T) => {
+    // Never wait longer than two seconds, even if the typing does not pause.
+    if (!pending.current) since.current = Date.now()
+    setDraft(v); pending.current = { v }; clearTimeout(timer.current); timer.current = setTimeout(flush, Math.max(0, Math.min(ms, since.current + 2000 - Date.now())))
+  }, [flush, ms]), useCallback(() => { clearTimeout(timer.current); pending.current = null }, [])]
 }
 export const useReduced = (): boolean => {
   const s = useApp()

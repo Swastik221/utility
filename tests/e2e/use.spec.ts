@@ -126,6 +126,11 @@ test('journal: private on disk, private from other windows, and locked by passco
   expect(await act(r.main, { type: 'journal.remove', id: 'x' })).toMatchObject({ ok: false })
   await r.main.getByLabel('Passcode').fill('hunter2'); await r.main.getByRole('button', { name: 'Unlock' }).click()
   await expect(r.main.getByLabel('Journal entry')).toHaveValue(secret)
+  // Locking in the middle of a word keeps the word
+  await r.main.getByLabel('Journal entry').fill(`${secret} at all`)
+  await r.main.getByRole('button', { name: 'Lock' }).click()
+  await r.main.getByLabel('Passcode').fill('hunter2'); await r.main.getByRole('button', { name: 'Unlock' }).click()
+  await expect(r.main.getByLabel('Journal entry')).toHaveValue(`${secret} at all`)
   // Guessing is slowed down
   await r.main.evaluate(() => window.mascot.command({ type: 'journal.lock' }))
   for (let i = 0; i < 5; i++) await r.main.evaluate(() => window.mascot.command({ type: 'journal.unlock', passcode: 'nope' }))
@@ -151,6 +156,23 @@ test('notes, calculator and focus timer', async () => {
   await p.getByRole('button', { name: 'Pause' }).click(); await expect(p.getByRole('button', { name: 'Resume' })).toBeVisible()
   await p.getByRole('button', { name: 'End', exact: true }).click(); expect((await state(p)).focus).toBeNull()
   expect(r.errors).toEqual([])
+  await r.close()
+})
+
+test('typing right up to the moment of quitting is saved, and one bad item does not cost the rest', async () => {
+  let r = await launch()
+  await onboard(r, 'nerds')
+  await nav(r.main, 'Journal')
+  await r.main.getByLabel('Journal entry').fill('last words')
+  await r.close()
+  const f = join(r.dir, 'state.json'), s = JSON.parse(readFileSync(f, 'utf8')) as { workouts: Array<{ name: unknown }> }
+  s.workouts[0]!.name = 42
+  writeFileSync(f, JSON.stringify(s))
+  r = await launch(r.dir)
+  const t = await state(r.main)
+  expect(t.journal[0]!.text).toBe('last words')
+  expect(t.workouts).toHaveLength(3)
+  expect(t.settings.name).toBe('Sam')
   await r.close()
 })
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { Action, addClip, newTask, reduce, type Core } from '@shared/actions'
+import { Action, addClip, newTask, reduce, revert, type Core } from '@shared/actions'
 import { answer, findTask, parseTask } from '@shared/assistant'
 import { calculate } from '@shared/calc'
 import { focusEnded, nextNudge } from '@shared/nudges'
@@ -194,6 +194,14 @@ describe('tasks', () => {
     expect(s.tasks.filter(t => t.startedAt)).toHaveLength(1)
     expect(s.tasks[0]!.minutes).toBe(40)
   })
+  it('never grows past what a saved file can hold, and drops the oldest finished tasks first', () => {
+    const many = Array.from({ length: 20_000 }, (_, i) => newTask({ title: `t${i}`, doneAt: i < 10 ? 1000 - i : null }, now, uid))
+    const s = run({ ...core(), tasks: many }, now, { type: 'task.add', task: { title: 'New' } })
+    expect(s.tasks).toHaveLength(20_000)
+    expect(s.tasks.some(t => t.title === 'New')).toBe(true)
+    expect(s.tasks.some(t => t.title === 't9')).toBe(false)
+    expect(() => Persisted.parse(strip(s))).not.toThrow()
+  })
   it('repeats without duplicating', () => {
     let s = withTask({ repeat: 'weekdays', day: '2026-01-09' }, at(9, 0, 9))
     const id = s.tasks[0]!.id
@@ -215,6 +223,35 @@ describe('tasks', () => {
   })
 })
 
+describe('undo', () => {
+  const now = at(9)
+  it('reverses one change and keeps everything done since', () => {
+    let s = withTask()
+    s = run(s, now, { type: 'task.add', task: { title: 'Second' } }, { type: 'note.save', note: { id: 'n', text: 'hi', pinned: false, taskId: s.tasks[0]!.id, createdAt: 1, updatedAt: 1 } })
+    const before = s, first = s.tasks[0]!.id
+    const after = run(s, now, { type: 'task.remove', id: first })
+    const later = run(after, now, { type: 'task.add', task: { title: 'Third' } }, { type: 'task.patch', id: s.tasks[1]!.id, patch: { title: 'Second, edited' } })
+    const u = revert(later, before, after)
+    expect(u.tasks.map(t => t.title)).toEqual(['Write report', 'Second, edited', 'Third'])
+    expect(u.notes[0]!.taskId).toBe(first)
+  })
+  it('removes the copy a repeating task made, and resets days', () => {
+    const s = withTask({ repeat: 'daily' })
+    const done = run(s, now, { type: 'task.done', id: s.tasks[0]!.id, done: true })
+    expect(done.tasks).toHaveLength(2)
+    expect(revert(done, s, done).tasks).toEqual(s.tasks)
+    const d = run(s, now, { type: 'block.save', day: TODAY, block: block({ id: 'a', start: 60 }) }), gone = run(d, now, { type: 'day.reset', day: TODAY })
+    expect(revert(gone, d, gone).days).toEqual(d.days)
+  })
+  it('never leaves two tasks running', () => {
+    const s = run(withTask(), now, { type: 'task.add', task: { title: 'B' } }), on = run(s, now, { type: 'task.start', id: s.tasks[0]!.id })
+    const done = run(on, now, { type: 'task.done', id: s.tasks[0]!.id, done: true }), later = run(done, now, { type: 'task.start', id: s.tasks[1]!.id })
+    const u = revert(later, on, done)
+    expect(u.tasks.filter(t => t.startedAt).map(t => t.title)).toEqual(['B'])
+    expect(u.tasks[0]!.doneAt).toBeNull()
+  })
+})
+
 describe('focus', () => {
   it('pauses, resumes and logs only real minutes', () => {
     const s0 = withTask(); const id = s0.tasks[0]!.id
@@ -226,6 +263,11 @@ describe('focus', () => {
     expect(focusLeft(s.focus!, at(12, 5))).toBe(10 * 60_000)
     s = run(s, at(12, 5), { type: 'focus.stop' })
     expect(s.focusLog.at(-1)!.minutes).toBe(15)
+  })
+  it('survives the clock moving backwards while paused', () => {
+    let s = run(core(), at(9), { type: 'focus.start', kind: 'focus', minutes: 25, taskId: null }, { type: 'focus.pause' })
+    s = run(s, at(8), { type: 'focus.resume' })
+    expect(() => Persisted.parse(strip(s))).not.toThrow()
   })
   it('never logs more than the timer length after the computer sleeps', () => {
     let s = run(core(), at(9), { type: 'focus.start', kind: 'focus', minutes: 25, taskId: null })
@@ -294,6 +336,11 @@ describe('reminders', () => {
   it('offers to continue after the two minute start', () => {
     const s = run(ready(), at(9), { type: 'focus.start', kind: 'tiny', minutes: 2, taskId: null })
     expect(focusEnded(s)!.buttons[0]!.label).toContain('Keep going')
+  })
+  it('does not say good morning just after midnight', () => {
+    const s = { ...ready({}, at(0)), care: { ...core().care, lastBreak: at(0), lastWater: at(0), seen: [] } }
+    expect(nextNudge(s, at(0, 5), 0)?.kind).not.toBe('morning')
+    expect(nextNudge(s, at(7), 0)?.kind).toBe('morning')
   })
   it('speaks without shame in either voice', () => {
     const banned = /\b(lazy|pathetic|weak|loser|failure|useless|shame|stupid)\b/i

@@ -2,6 +2,7 @@ import './ui/base.css'
 import './ui/panel.css'
 import { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
+import type { Showing } from '@shared/ipc'
 import type { Nudge } from '@shared/nudges'
 import { activeTask, focusLeft, forecast, inOrder, nextItem, overrun, remaining, spent, tasksFor, timeline, workoutFor } from '@shared/schedule'
 import type { AppState } from '@shared/schema'
@@ -96,10 +97,10 @@ const Panel = ({ s }: { s: AppState }) => {
 }
 const App = () => {
   const s = useApp()
-  const [n, setN] = useState<Nudge | null>(null)
-  useEffect(() => { const off = bridge.onNudge(setN); void bridge.begin().then(b => { if (b.nudge) setN(b.nudge) }); return off }, [])
+  const [on, setOn] = useState<Showing>({ nudge: null, open: false })
+  useEffect(() => { const off = bridge.onNudge(setOn); void bridge.begin().then(setOn); return off }, [])
   const ref = useAutoSize('panel.size')
   if (!s) return null
-  return <div ref={ref} className="pad">{n ? <Bubble n={n} /> : <Panel s={s} />}<Toasts /></div>
+  return <div ref={ref} className="pad">{on.nudge && <Bubble n={on.nudge} />}{on.open && <Panel s={s} />}<Toasts /></div>
 }
 createRoot(document.getElementById('root')!).render(<App />)

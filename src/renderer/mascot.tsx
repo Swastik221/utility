@@ -14,7 +14,7 @@ const App = () => {
   const [react, setReact] = useState<Life['react']>(null)
   const press = useRef<{ x: number; y: number; moved: boolean } | null>(null)
   const solid = useRef(false)
-  useEffect(() => { const off = [bridge.onLook(setLook), bridge.onNudge(setNudge), bridge.onReact(kind => setReact({ kind, at: Date.now() }))]; void bridge.begin().then(b => { if (b.nudge) setNudge(b.nudge) }); return () => off.forEach(f => f()) }, [])
+  useEffect(() => { const off = [bridge.onLook(setLook), bridge.onNudge(x => setNudge(x.nudge)), bridge.onReact(kind => setReact({ kind, at: Date.now() }))]; void bridge.begin().then(b => { if (b.nudge) setNudge(b.nudge) }); return () => off.forEach(f => f()) }, [])
 
   useEffect(() => {
     // Only the character itself is touchable. The corners of its window let clicks fall through.
@@ -24,10 +24,10 @@ const App = () => {
       const p = press.current
       if (p) { if (!p.moved && Math.hypot(e.screenX - p.x, e.screenY - p.y) > 4) { p.moved = true; void bridge.command({ type: 'mascot.grab', on: true }) } } else set(hit(e.clientX, e.clientY))
     }
-    const down = (e: PointerEvent) => { if (e.button === 0 && hit(e.clientX, e.clientY)) { press.current = { x: e.screenX, y: e.screenY, moved: false }; document.body.setPointerCapture?.(e.pointerId) } }
+    const down = (e: PointerEvent) => { if (e.button === 0 && !e.ctrlKey && hit(e.clientX, e.clientY)) { press.current = { x: e.screenX, y: e.screenY, moved: false }; document.body.setPointerCapture?.(e.pointerId) } }
     const up = () => { const p = press.current; press.current = null; if (!p) return; void bridge.command(p.moved ? { type: 'mascot.grab', on: false } : { type: 'panel.toggle' }) }
     const leave = () => { if (!press.current) set(false) }
-    const menu = (e: Event) => { e.preventDefault(); void bridge.command({ type: 'mascot.menu' }) }
+    const menu = (e: Event) => { e.preventDefault(); if (press.current?.moved) void bridge.command({ type: 'mascot.grab', on: false }); press.current = null; void bridge.command({ type: 'mascot.menu' }) }
     addEventListener('pointermove', move); addEventListener('pointerdown', down); addEventListener('pointerup', up); addEventListener('pointercancel', up); document.addEventListener('pointerleave', leave); addEventListener('contextmenu', menu)
     return () => { removeEventListener('pointermove', move); removeEventListener('pointerdown', down); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); document.removeEventListener('pointerleave', leave); removeEventListener('contextmenu', menu) }
   }, [])

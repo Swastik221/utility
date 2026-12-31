@@ -85,7 +85,7 @@ export const nextNudge = (s: Persisted & Pick<AppState, 'meetings'>, now: number
 
   if (now - care.lastNudge < GAP) return null
 
-  if (minute < 720 && !seen(`morning:${today}`)) {
+  if (minute >= 300 && minute < 720 && !seen(`morning:${today}`)) {
     const old = leftovers(s, today).length
     return { kind: 'morning', key: `morning:${today}`, mood: 'happy', text: open.length ? pick(v, `${open.length === 1 ? 'One thing' : `${open.length} things`} today. Free by ${at(forecast(s, now).finish)} if you start now.`, `Good morning${set.name ? `, ${set.name}` : ''}. ${open.length === 1 ? 'One thing' : `${open.length} things`} today, done around ${at(forecast(s, now).finish)}.`) : pick(v, 'Blank day. Decide what it is for.', `Good morning${set.name ? `, ${set.name}` : ''}. What matters most today?`), buttons: [...(old ? [{ label: `Bring ${old} from before`, actions: [{ type: 'day.carry' as const, ids: null }] }] : []), { label: 'Plan it', actions: [], open: 'today' as const }] }
   }

@@ -22,6 +22,15 @@ describe('calendar', () => {
     expect(list.find(m => m.title === 'Holiday')!.allDay).toBe(true)
     expect(new Set(list.map(m => m.id)).size).toBe(list.length)
   })
+  it('keeps an invitation to a single date of a series', () => {
+    expect(readCalendar(ics(ev(['UID:q', 'RECURRENCE-ID:20260107T090000Z', 'DTSTART:20260107T090000Z', 'DTEND:20260107T100000Z', 'SUMMARY:Only this one'])), from, to).map(m => m.title)).toEqual(['Only this one'])
+  })
+  it('reads a very busy calendar quickly', () => {
+    const t = performance.now()
+    const list = readCalendar(ics(Array.from({ length: 6000 }, (_, i) => ev([`UID:n${i}`, `DTSTART:20${10 + (i % 17)}0106T100000Z`, `DTEND:20${10 + (i % 17)}0106T110000Z`, `SUMMARY:E${i}`])).join('\r\n')), from, to)
+    expect(list.length).toBeGreaterThan(300)
+    expect(performance.now() - t).toBeLessThan(2500)
+  })
   it('respects time zones, including daylight saving', () => {
     const tz = 'BEGIN:VTIMEZONE\r\nTZID:America/New_York\r\nBEGIN:STANDARD\r\nDTSTART:20071104T020000\r\nRRULE:FREQ=YEARLY;BYMONTH=11;BYDAY=1SU\r\nTZOFFSETFROM:-0400\r\nTZOFFSETTO:-0500\r\nEND:STANDARD\r\nBEGIN:DAYLIGHT\r\nDTSTART:20070311T020000\r\nRRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=2SU\r\nTZOFFSETFROM:-0500\r\nTZOFFSETTO:-0400\r\nEND:DAYLIGHT\r\nEND:VTIMEZONE\r\n'
     const [m] = readCalendar(ics(tz + ev(['UID:z', 'DTSTART;TZID=America/New_York:20260106T090000', 'DTEND;TZID=America/New_York:20260106T100000', 'SUMMARY:NY'])), from, to)
@@ -37,8 +46,8 @@ describe('calendar', () => {
   it('only accepts public https links', () => {
     expect(cleanUrl('webcal://calendar.google.com/x/basic.ics')?.href).toBe('https://calendar.google.com/x/basic.ics')
     for (const u of ['http://a.com', 'https://localhost', 'https://10.0.0.1', 'https://a', 'ftp://a.com', 'https://a.com:8080', 'https://u:p@a.com', '', 'nonsense', 'https://router.lan', 'https://0x7f000001/', 'https://2130706433/']) expect(cleanUrl(u), u).toBeNull()
-    for (const a of ['127.0.0.1', '10.1.2.3', '192.168.0.1', '169.254.169.254', '172.20.0.1', '::1', 'fd00::1', 'fe80::1', '::ffff:127.0.0.1', '0.0.0.0']) expect(isPrivate(a), a).toBe(true)
-    for (const a of ['142.250.80.46', '2607:f8b0::1']) expect(isPrivate(a), a).toBe(false)
+    for (const a of ['127.0.0.1', '10.1.2.3', '192.168.0.1', '169.254.169.254', '172.20.0.1', '::1', 'fd00::1', 'fe80::1', '::ffff:127.0.0.1', '0.0.0.0', '64:ff9b::7f00:1']) expect(isPrivate(a), a).toBe(true)
+    for (const a of ['142.250.80.46', '2607:f8b0::1', '64:ff9b::8efa:502e']) expect(isPrivate(a), a).toBe(false)
   })
   it('finds real meeting links and ignores look-alikes', () => {
     expect(findLink('https://us02web.zoom.us/j/123?pwd=a')).toBe('https://us02web.zoom.us/j/123?pwd=a')

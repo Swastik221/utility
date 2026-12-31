@@ -26,7 +26,7 @@ test('windows cannot reach Node, the network, other files or other pages', async
   expect(got.evil).toBe('blocked')
   expect([got.web, got.file, got.remote]).toEqual(['blocked', 'blocked', 'blocked'])
   for (const x of got.up) expect(['blocked', 404]).toContain(x)
-  expect(got.keys).toEqual(['act', 'begin', 'capture', 'command', 'onLook', 'onNudge', 'onPage', 'onReact', 'onState', 'role', 'say', 'state'])
+  expect(got.keys).toEqual(['act', 'begin', 'capture', 'command', 'onFlush', 'onLook', 'onNudge', 'onPage', 'onReact', 'onState', 'role', 'say', 'state'])
   const url = p.url()
   await p.evaluate(() => { location.href = 'https://example.com' }).catch(() => undefined)
   await p.waitForTimeout(400)
