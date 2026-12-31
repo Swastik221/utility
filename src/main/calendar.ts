@@ -40,7 +40,7 @@ const publicAddress = async (host: string): Promise<LookupAddress> => {
 /** Connects to the exact address that was checked, so the name cannot point somewhere else a moment later. */
 const get = (url: URL, to: LookupAddress, signal: AbortSignal): Promise<IncomingMessage> => new Promise((done, fail) => {
   const pinned: LookupFunction = (_h, o, cb) => (o.all ? cb(null, [to]) : cb(null, to.address, to.family))
-  request(url, { signal, lookup: pinned, headers: { accept: 'text/calendar', 'user-agent': 'Mascot' } }, done).on('error', fail).end()
+  request(url, { signal, lookup: pinned, headers: { accept: 'text/calendar', 'user-agent': 'Stoic' } }, done).on('error', fail).end()
 })
 
 const LINK = /https:\/\/(?:meet\.google\.com\/[a-z0-9-]+|(?:[a-z0-9-]+\.)?zoom\.us\/(?:j|my|w|s)\/[^\s<>"')]+|teams\.(?:microsoft|live)\.com\/[^\s<>"')]+|(?:[a-z0-9-]+\.)?webex\.com\/[^\s<>"')]+|whereby\.com\/[^\s<>"')]+|meet\.jit\.si\/[^\s<>"')]+)/i

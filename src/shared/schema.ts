@@ -60,7 +60,7 @@ export const Meeting = z.object({
 })
 
 export const Focus = z.object({
-  kind: z.enum(['focus', 'tiny', 'break']), startedAt: stamp, minutes: z.number().min(0.05).max(240),
+  kind: z.enum(['focus', 'tiny', 'break']), startedAt: stamp, minutes: z.number().min(0.05).max(480),
   pausedAt: stamp.nullable(), pausedFor: z.number().min(0), taskId: id.nullable()
 })
 export const FocusLog = z.object({ day: key, minutes: z.number().min(0), taskId: id.nullable(), at: stamp })
@@ -77,7 +77,7 @@ export const Settings = z.object({
   coverFile: z.string().regex(/^[a-z0-9-]{1,64}\.png$/).nullable(),
   quotes: z.boolean(), motion: z.enum(['system', 'reduced']), units: z.enum(['kg', 'lb']), hour12: z.boolean(),
   clipboard: z.object({ enabled: z.boolean(), keepDays: z.number().int().min(1).max(90) }),
-  focusMinutes: z.number().int().min(5).max(120), breakMinutes: z.number().int().min(1).max(60),
+  focusMinutes: z.number().int().min(1).max(240), breakMinutes: z.number().int().min(1).max(120),
   launchAtLogin: z.boolean(), hidden: z.array(z.enum(SECTIONS)).max(SECTIONS.length), order: z.array(z.enum(SECTIONS)).max(SECTIONS.length),
   shortcuts: z.object({ quick: shortcut, screenshot: shortcut, note: shortcut, focus: shortcut, mascot: shortcut })
 })

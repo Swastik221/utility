@@ -5,6 +5,7 @@ import type { Note, Shot } from '@shared/schema'
 import { addDays, dayKey, shortDate, weekday } from '@shared/time'
 import { act, command, uid, useDraft, useNow, useState$ } from '../ui/bridge'
 import { Btn, Field, Head, Icon, Modal, NumInput, Seg, Tags, Toggle } from '../ui/kit'
+import { Adjust, LengthPicker } from '../ui/Timer'
 import { mmss } from './Today'
 
 const when = (t: number) => { const d = new Date(t), k = dayKey(d); return k === dayKey(Date.now()) ? d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : shortDate(k) }
@@ -61,9 +62,10 @@ const Focus = () => {
   const s = useState$(), now = useNow(500), f = s.focus, set = s.settings, today = dayKey(now)
   const days = Array.from({ length: 7 }, (_, i) => { const k = addDays(today, i - 6); return { k, m: s.focusLog.filter(x => x.day === k).reduce((n, x) => n + x.minutes, 0) } }), max = Math.max(1, ...days.map(d => d.m))
   const t = activeTask(s)
-  return <div className="cards"><section className="card col" style={{ alignItems: 'flex-start' }}><p className="huge num" role="timer">{f ? mmss(focusLeft(f, now)) : `${set.focusMinutes}:00`}</p><p className="soft">{f ? (f.kind === 'break' ? 'Break' : (s.tasks.find(x => x.id === f.taskId)?.title ?? 'Focus')) : t ? `On "${t.title}"` : 'No task needed. Just start.'}</p>
-    <div className="row wrap">{f ? <><Btn k="hot" icon={f.pausedAt ? 'play' : 'pause'} onClick={() => void act({ type: f.pausedAt ? 'focus.resume' : 'focus.pause' })}>{f.pausedAt ? 'Resume' : 'Pause'}</Btn><Btn icon="stop" onClick={() => void act({ type: 'focus.stop' })}>End</Btn></> : <><Btn k="hot" icon="play" onClick={() => void act({ type: 'focus.start', kind: 'focus', minutes: set.focusMinutes, taskId: t?.id ?? null })}>Start</Btn><Btn icon="cup" onClick={() => void act({ type: 'focus.start', kind: 'break', minutes: set.breakMinutes, taskId: null })}>Break</Btn></>}</div>
-    <div className="row" style={{ gap: 14 }}><Field label="Focus, minutes"><NumInput label="Focus minutes" min={5} max={120} step={5} value={set.focusMinutes} set={focusMinutes => void act({ type: 'settings.patch', patch: { focusMinutes } })} /></Field><Field label="Break, minutes"><NumInput label="Break minutes" min={1} max={60} value={set.breakMinutes} set={breakMinutes => void act({ type: 'settings.patch', patch: { breakMinutes } })} /></Field></div></section>
+  return <div className="cards"><section className="card col" style={{ alignItems: 'flex-start', gap: 16 }}>
+      {f ? <><div className="clockside" style={{ alignItems: 'flex-start' }}><p className="huge num" role="timer">{mmss(focusLeft(f, now))}</p><Adjust /></div><p className="soft">{f.kind === 'break' ? 'Break' : (s.tasks.find(x => x.id === f.taskId)?.title ?? 'Focus')}</p><div className="row wrap"><Btn k="hot" icon={f.pausedAt ? 'play' : 'pause'} onClick={() => void act({ type: f.pausedAt ? 'focus.resume' : 'focus.pause' })}>{f.pausedAt ? 'Resume' : 'Pause'}</Btn><Btn icon="stop" onClick={() => void act({ type: 'focus.stop' })}>End</Btn></div></>
+        : <><h2>How long?</h2><LengthPicker label="Focus" value={set.focusMinutes} set={focusMinutes => void act({ type: 'settings.patch', patch: { focusMinutes } })} /><p className="soft">{t ? `On "${t.title}"` : 'No task needed. Just start.'}</p><Btn k="hot lg" icon="play" onClick={() => void act({ type: 'focus.start', kind: 'focus', minutes: set.focusMinutes, taskId: t?.id ?? null })}>Start</Btn></>}</section>
+    <section className="card col" style={{ alignItems: 'flex-start', gap: 16 }}><h2>Break</h2><LengthPicker label="Break" max={120} presets={[3, 5, 10, 15, 20, 30]} value={set.breakMinutes} set={breakMinutes => void act({ type: 'settings.patch', patch: { breakMinutes } })} /><Btn icon="cup" onClick={() => void act({ type: 'focus.start', kind: 'break', minutes: set.breakMinutes, taskId: null })}>Take a break</Btn></section>
     <section className="card"><h2>Focused minutes, last 7 days</h2><div className="bars" role="img" aria-label={days.map(d => `${shortDate(d.k)}: ${d.m} minutes`).join(', ')}>{days.map(d => <div key={d.k}><span className="small num">{d.m || ''}</span><i style={{ height: `${(d.m / max) * 100}%` }} /><span className="small soft">{['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][weekday(d.k)]}</span></div>)}</div></section></div>
 }
 const Calc = () => {

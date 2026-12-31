@@ -3,6 +3,7 @@ import { answer } from '@shared/assistant'
 import { emptyState, type MascotId, type Task } from '@shared/schema'
 import { CHARACTERS, character } from '@shared/voice'
 import { drawCover } from '../src/renderer/art/cover'
+import { drawFigure, figureOf } from '../src/renderer/art/figure'
 import { CRITTERS, poseCritter, type CritterId } from '../src/renderer/art/critter'
 import { drawFace, drawPhoto, FH, FW, toneMap, type FaceId } from '../src/renderer/art/face'
 
@@ -66,11 +67,11 @@ const roam = (t: number) => {
     if (pos.x < 0) pos.x = right
     const d = pos.tx - pos.x
     if (Math.abs(d) > 2) { friend.walk = Math.sign(d); pos.x += Math.sign(d) * Math.min(1.1, Math.abs(d)); pos.rest = t + 7000 + Math.random() * 9000 }
-    else { friend.walk = 0; if (t > pos.rest) pos.tx = Math.random() < 0.5 ? right : Math.max(14, innerWidth * (0.55 + Math.random() * 0.4) - w) }
+    else { friend.walk = 0; if (t > pos.rest) pos.tx = innerWidth < 860 || Math.random() < 0.5 ? right : Math.max(14, innerWidth * (0.55 + Math.random() * 0.4) - w) }
   }
   $('friend').style.transform = `translate(${pos.x}px, ${pos.y}px)`
 }
-const follow = (id: MascotId, gray?: Float32Array) => { friend = swap($('friend'), bring(id, gray)); pos.x = -200; pos.tx = innerWidth - 130 }
+const follow = (id: MascotId, gray?: Float32Array) => { friend = swap($('friend'), bring(id, gray)); pos.x = -200; pos.tx = innerWidth - (innerWidth < 860 ? 72 : 130) }
 
 // ---------- Cast ----------
 const caps: Record<string, string> = { today: 'One place for the whole day, with a real quote every morning from someone who did the work.', planner: 'Drag anything. When something runs over, flexible blocks move and lunch stays where it is.', workout: 'Plan your split, log a session in a minute, and watch the numbers climb. Rest days count.', journal: 'Two minutes in the evening. Encrypted, with a passcode if you want one.' }
@@ -111,19 +112,31 @@ $('go').addEventListener('click', () => {
 })
 
 // ---------- Worlds ----------
-const cover = () => { const c = $<HTMLCanvasElement>('cover'), r = c.parentElement!.getBoundingClientRect(), w = Math.max(1, Math.round(r.width / 3)), h = Math.max(1, Math.round(r.height / 3)); if (theme !== 'larpers' || (c.width === w && c.height === h)) return; c.width = w; c.height = h; const g = c.getContext('2d')!, d = g.createImageData(w, h); drawCover(20, w, h, d.data); g.putImageData(d, 0, 0) }
+const day = Math.floor((Date.now() - new Date().getTimezoneOffset() * 60_000) / 86_400_000)
+/** Ink on paper, sharp on any screen, drawing itself once. */
+const ink = (c: HTMLCanvasElement, seed: number, animate: boolean, at?: (w: number, h: number) => { x: number; y: number; r: number }) => {
+  const r = c.getBoundingClientRect(), k = Math.min(2, devicePixelRatio || 1), w = Math.round(r.width), h = Math.round(r.height), g = c.getContext('2d')!, run = String((Number(c.dataset.run) || 0) + 1)
+  if (!w || !h) return
+  c.dataset.run = run; c.width = w * k; c.height = h * k; g.setTransform(k, 0, 0, k, 0, 0)
+  const t0 = performance.now(), go = () => { if (c.dataset.run !== run) return; const q = still || !animate ? 1 : Math.min(1, (performance.now() - t0) / 3200); drawFigure(g, seed, w, h, 1 - (1 - q) ** 2, at?.(w, h)); if (q < 1) requestAnimationFrame(go) }
+  go()
+}
+const cover = (fresh = false) => { const c = $<HTMLCanvasElement>('cover'), r = c.parentElement!.getBoundingClientRect(), w = Math.max(1, Math.round(r.width / 3)), h = Math.max(1, Math.round(r.height / 3)); if (theme === 'nerds') { c.style.imageRendering = 'auto'; ink(c, 21, fresh, (W, H) => (W > 860 ? { x: W * 0.8, y: H * 0.46, r: H * 0.62 } : { x: W * 0.62, y: H * 0.3, r: W * 0.72 })); return } c.dataset.run = '0'; c.style.imageRendering = 'pixelated'; if (c.width === w && c.height === h && !fresh) return; c.width = w; c.height = h; const g = c.getContext('2d')!, d = g.createImageData(w, h); drawCover(20, w, h, d.data); g.putImageData(d, 0, 0) }
 const world = (t: typeof theme, greet = true) => {
   theme = t; document.documentElement.dataset.theme = t
   for (const b of document.querySelectorAll<HTMLElement>('[data-set]')) b.setAttribute('aria-pressed', String(b.dataset.set === t))
-  hero = swap($('hero'), bring(t === 'larpers' ? 'ronin' : 'inky')); reset(); picture(); cover()
-  if (greet) say(t === 'larpers' ? 'The ember is lit. What are we avoiding today?' : 'Hello! What shall we do today?')
+  hero = swap($('hero'), bring(t === 'larpers' ? 'ronin' : 'inky')); reset(); picture(); cover(true)
+  if (greet) say(t === 'larpers' ? 'The ember is lit. What are we avoiding today?' : 'Hello! I sharpened the pencils. What shall we do today?')
   try { localStorage.setItem('world', t) } catch { /* private mode */ }
 }
 for (const b of document.querySelectorAll<HTMLElement>('[data-set]')) b.addEventListener('click', () => world(b.dataset.set as typeof theme))
 let saved: string | null = null
 try { saved = localStorage.getItem('world') } catch { /* private mode */ }
 world(saved === 'nerds' ? 'nerds' : 'larpers')
-new ResizeObserver(cover).observe(document.querySelector('.hero')!)
+new ResizeObserver(() => cover()).observe(document.querySelector('.hero')!)
+const plates = () => { const a = $<HTMLCanvasElement>('w1'), r = a.getBoundingClientRect(), w = Math.round(r.width / 2.5), h = Math.round(r.height / 2.5); if (!w) return; a.width = w; a.height = h; const g = a.getContext('2d')!, d = g.createImageData(w, h); drawCover(day, w, h, d.data); g.putImageData(d, 0, 0); ink($('w2'), day, true, (W, H) => ({ x: W / 2, y: H / 2, r: H * 0.58 })); const f = figureOf(day); $('fname').textContent = `A bright notebook. A new figure each morning. Today: ${f.name.toLowerCase()}, ${f.formula}` }
+new ResizeObserver(plates).observe($('w1').parentElement!)
+$('cup').innerHTML = ['...a..b....', '..a..b.....', '...a..b....', '...........', '.########..', '.##########', '.########.#', '.########.#', '.##########', '..######...', '...........', '##########.'].flatMap((r, y) => [...r].map((c, x) => (c === '.' ? '' : `<rect x="${x}" y="${y}" width="1.02" height="1.02"${c === '#' ? '' : ` class="s ${c}"`}/>`))).join('')
 addEventListener('pointermove', e => { eye.x = e.clientX; eye.y = e.clientY }, { passive: true })
 addEventListener('scroll', () => { if (friend) $('friend').classList.toggle('on', scrollY > innerHeight * 0.6) }, { passive: true })
 if (/Win/.test(navigator.platform)) { const m = document.querySelector('[data-dl=mac]')!, w = document.querySelector('[data-dl=win]')!; m.classList.remove('hot'); w.classList.add('hot'); w.after(m) }

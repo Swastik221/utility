@@ -176,8 +176,26 @@ test('typing right up to the moment of quitting is saved, and one bad item does 
   await r.close()
 })
 
+test('closing the day sends everything somewhere and sets up tomorrow', async () => {
+  const r = await launch(), p = r.main
+  await onboard(r, 'larpers')
+  for (const title of ['Done one', 'Later one', 'Someday one']) await act(p, { type: 'task.add', task: { title } })
+  const id = async (t: string) => (await state(p)).tasks.find(x => x.title === t)!
+  await act(p, { type: 'task.done', id: (await id('Done one')).id, done: true })
+  await p.getByRole('button', { name: 'Close the day' }).click()
+  const d = p.getByRole('dialog'); await expect(d.getByText('That happened.', { exact: false })).toBeVisible()
+  await d.getByRole('listitem').filter({ hasText: 'Later one' }).getByRole('button', { name: 'Tomorrow' }).click()
+  await d.getByRole('listitem').filter({ hasText: 'Someday one' }).getByRole('button', { name: 'Someday', exact: true }).click()
+  await d.getByLabel('The one thing tomorrow starts with').fill('Call the bank'); await d.getByLabel(/One line about today/).fill('Good, in the end')
+  await d.getByRole('button', { name: 'Day closed' }).click(); await expect(d).toBeHidden()
+  expect((await id('Later one')).day).toBe(key(1)); expect((await id('Someday one')).day).toBeNull()
+  expect(await id('Call the bank')).toMatchObject({ day: key(1), top: true }); expect((await state(p)).journal[0]!.text).toBe('Good, in the end')
+  expect(r.errors).toEqual([])
+  await r.close()
+})
+
 test('a damaged file never loses the plan or stops the app', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'mascot-test-'))
+  const dir = mkdtempSync(join(tmpdir(), 'stoic-test-'))
   let r = await launch(dir)
   await onboard(r, 'nerds')
   await act(r.main, { type: 'task.add', task: { title: 'Survivor' } })

@@ -1,10 +1,9 @@
 name: Build and test
+# Starts only when asked, to save the build minutes a private repository gets.
 on:
-  push: { branches: [main, app-v1], tags: ['v*'] }
-  pull_request:
   workflow_dispatch:
 permissions: { contents: read }
-concurrency: { group: "build-${{ github.ref }}", cancel-in-progress: "${{ !startsWith(github.ref, 'refs/tags/') }}" }
+concurrency: { group: "build-${{ github.ref }}", cancel-in-progress: true }
 jobs:
   test:
     strategy: { fail-fast: false, matrix: { os: [macos-latest, windows-latest], part: [use, mascot, safety, shots, system, files] } }
@@ -45,38 +44,25 @@ jobs:
           APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
       - run: node scripts/smoke.mjs
-        env: { SMOKE_SHOT: "smoke-${{ matrix.os }}.png", DESK_SHOT: "smoke-desk-${{ matrix.os }}.png" }
+        env: { SMOKE_SHOT: "smoke-${{ matrix.os }}.png", DESK_SHOT: "smoke-desk-${{ matrix.os }}.png", RING_SHOT: "smoke-ring-${{ matrix.os }}.png", REAL_POINTER: "1" }
       - if: runner.os == 'Windows'
         name: Install it like a customer, then run the installed copy
         shell: pwsh
         run: |
-          Start-Process release/Mascot-windows-setup.exe -ArgumentList '/S' -Wait
-          $exe = "$env:LOCALAPPDATA\Programs\mascot\Mascot.exe"
+          Start-Process release/Stoic-windows-setup.exe -ArgumentList '/S' -Wait
+          $exe = "$env:LOCALAPPDATA\Programs\stoic\Stoic.exe"
           if (!(Test-Path $exe)) { Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Depth 2 | Select-Object FullName; throw "not installed" }
-          Get-Process Mascot -ErrorAction SilentlyContinue | Stop-Process -Force
+          Get-Process Stoic -ErrorAction SilentlyContinue | Stop-Process -Force
           node scripts/smoke.mjs $exe
       - if: runner.os == 'macOS'
         name: Open the disk image like a customer, then run the copy inside
         run: |
-          hdiutil attach release/Mascot-mac-arm64.dmg -mountpoint /tmp/mascot-dmg -nobrowse -quiet
-          cp -R /tmp/mascot-dmg/Mascot.app /tmp/Mascot.app && hdiutil detach /tmp/mascot-dmg -quiet
-          codesign --verify --deep --strict /tmp/Mascot.app
-          node scripts/smoke.mjs /tmp/Mascot.app/Contents/MacOS/Mascot
+          hdiutil attach release/Stoic-mac-arm64.dmg -mountpoint /tmp/stoic-dmg -nobrowse -quiet
+          cp -R /tmp/stoic-dmg/Stoic.app /tmp/Stoic.app && hdiutil detach /tmp/stoic-dmg -quiet
+          codesign --verify --deep --strict /tmp/Stoic.app
+          node scripts/smoke.mjs /tmp/Stoic.app/Contents/MacOS/Stoic
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with: { name: "installers-${{ matrix.os }}", path: "release/Mascot-*.*", retention-days: 14 }
+        with: { name: "installers-${{ matrix.os }}", path: "release/Stoic-*.*", retention-days: 14 }
       - if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with: { name: "photos-${{ matrix.os }}", path: "smoke-*.png", if-no-files-found: ignore, retention-days: 14 }
-  release:
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: [test, package]
-    runs-on: ubuntu-latest
-    permissions: { contents: write }
-    steps:
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        with: { pattern: installers-*, merge-multiple: true, path: all }
-      - run: |
-          mkdir out && find all -name 'Mascot-*.dmg' -o -name 'Mascot-*.exe' | xargs -I{} cp {} out/
-          cd out && sha256sum Mascot-* > SHA256SUMS.txt && cat SHA256SUMS.txt && test "$(ls Mascot-* | wc -l)" = 3
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "Mascot ${GITHUB_REF_NAME#v}" --generate-notes ./*
-        env: { GH_TOKEN: "${{ github.token }}" }

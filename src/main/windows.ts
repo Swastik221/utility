@@ -2,13 +2,14 @@ import { app, BrowserWindow, protocol, screen, session, shell, type BrowserWindo
 import { readFile } from 'node:fs/promises'
 import { extname, join, normalize, sep } from 'node:path'
 import type { Role } from '@shared/ipc'
+import { STAGE } from '@shared/wheel'
 import { mediaDir } from './store'
 
 const mac = process.platform === 'darwin'
 /** Automated tests run in windows that cannot be seen or clicked. Ignored in the packaged app. */
-const ghost = !app.isPackaged && process.env.MASCOT_TEST === '1'
+const ghost = !app.isPackaged && process.env.STOIC_TEST === '1'
 const devUrl = !app.isPackaged ? process.env.ELECTRON_RENDERER_URL : undefined
-const ORIGIN = devUrl ? new URL(devUrl).origin : 'app://mascot'
+const ORIGIN = devUrl ? new URL(devUrl).origin : 'app://stoic'
 const roles = new Map<number, Role>()
 export const roleOf = (wc: WebContents): Role | null => roles.get(wc.id) ?? null
 
@@ -26,7 +27,7 @@ export const lockDown = (): void => {
   protocol.handle('app', async req => {
     try {
       const url = new URL(req.url)
-      if (req.method !== 'GET' || url.host !== 'mascot') return gone()
+      if (req.method !== 'GET' || url.host !== 'stoic') return gone()
       const path = decodeURIComponent(url.pathname)
       const media = /^\/media\/(shots|images)\/([a-z0-9-]{1,64}\.png)$/.exec(path)
       if (media) return respond(await readFile(join(mediaDir(media[1] as 'shots' | 'images'), media[2]!)), 'image/png')
@@ -65,7 +66,7 @@ export const create = (role: Role, o: BrowserWindowConstructorOptions): BrowserW
       navigateOnDragDrop: false, devTools: !app.isPackaged, backgroundThrottling: !ghost && role !== 'mascot'
     }
   })
-  if (ghost) { w.setOpacity(0); w.setIgnoreMouseEvents(true); w.show = () => w.showInactive(); w.focus = () => undefined }
+  if (ghost) { w.setOpacity(0); w.setIgnoreMouseEvents(true); w.setIgnoreMouseEvents = () => undefined; w.show = () => w.showInactive(); w.focus = () => undefined }
   const id = w.webContents.id
   roles.set(id, role)
   w.on('closed', () => roles.delete(id))
@@ -87,13 +88,13 @@ const float = (w: BrowserWindow, level: 'floating' | 'pop-up-menu') => {
 
 export const SIZES = { small: 104, medium: 136, large: 176 } as const
 export const makeMascot = (size: number): BrowserWindow => float(create('mascot', { ...floating, width: size, height: Math.round(size * 1.125), focusable: false }), 'floating')
-export const makePanel = (): BrowserWindow => float(create('panel', { ...floating, width: 348, height: 200 }), 'floating')
+export const makePanel = (): BrowserWindow => float(create('panel', { ...floating, width: STAGE.width, height: STAGE.height }), 'floating')
 export const makeQuick = (): BrowserWindow => float(create('quick', { ...floating, width: 640, height: 76 }), 'pop-up-menu')
 export const makeMain = (theme: 'larpers' | 'nerds'): BrowserWindow => {
   const area = screen.getPrimaryDisplay().workAreaSize
   const dark = theme === 'larpers'
   return create('main', {
-    width: Math.min(1240, area.width - 40), height: Math.min(820, area.height - 40), minWidth: 820, minHeight: 560, title: 'Mascot',
+    width: Math.min(1240, area.width - 40), height: Math.min(820, area.height - 40), minWidth: 820, minHeight: 560, title: 'Stoic',
     backgroundColor: dark ? '#0b0a0a' : '#f7f7f4', titleBarStyle: 'hidden', trafficLightPosition: { x: 18, y: 18 },
     ...(!mac && { titleBarOverlay: overlay(theme) })
   })

@@ -9,6 +9,7 @@ import { Mascot, type Life } from './ui/Mascot'
 
 const App = () => {
   const s = useApp()
+  const [over, setOver] = useState(false)
   const [look, setLook] = useState<Look>()
   const [nudge, setNudge] = useState<Nudge | null>(null)
   const [react, setReact] = useState<Life['react']>(null)
@@ -19,7 +20,7 @@ const App = () => {
   useEffect(() => {
     // Only the character itself is touchable. The corners of its window let clicks fall through.
     const hit = (x: number, y: number) => { const w = innerWidth, h = innerHeight; return ((x - w / 2) / (w * 0.47)) ** 2 + ((y - h * 0.54) / (h * 0.5)) ** 2 < 1 }
-    const set = (v: boolean) => { if (v !== solid.current) { solid.current = v; void bridge.command({ type: 'mascot.solid', solid: v }) } }
+    const set = (v: boolean) => { if (v !== solid.current) { solid.current = v; setOver(v); void bridge.command({ type: 'mascot.solid', solid: v }) } }
     const move = (e: PointerEvent) => {
       const p = press.current
       if (p) { if (!p.moved && Math.hypot(e.screenX - p.x, e.screenY - p.y) > 4) { p.moved = true; void bridge.command({ type: 'mascot.grab', on: true }) } } else set(hit(e.clientX, e.clientY))
@@ -35,7 +36,7 @@ const App = () => {
   if (!s) return null
   const id = s.settings.mascot
   const mood = nudge?.mood ?? (s.focus?.kind === 'break' ? 'rest' : 'normal')
-  return <div data-testid="mascot" style={{ width: '100vw', height: '100vh', display: 'grid', placeItems: 'end center', cursor: look?.held ? 'grabbing' : 'grab' }}>
+  return <div data-testid="mascot" style={{ width: '100vw', height: '100vh', display: 'grid', placeItems: 'end center', transition: 'scale 200ms cubic-bezier(.2, 1.6, .4, 1)', transformOrigin: '50% 100%', scale: over && !look?.held ? '1' : '.95', cursor: look?.held ? 'grabbing' : 'grab' }}>
     <Mascot id={id} size={innerWidth} photo={s.settings.customFace && `/media/images/${s.settings.customFace}`} label={`${character(id).name}, your companion`} life={{ look, mood, talking: !!nudge, react }} />
   </div>
 }

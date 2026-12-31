@@ -1,0 +1,13 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "cleanUrls": true,
+  "redirects": [
+    { "source": "/mac", "destination": "https://github.com/Swastik221/stoic-releases/releases/latest/download/Stoic-mac-arm64.dmg", "permanent": false },
+    { "source": "/mac-intel", "destination": "https://github.com/Swastik221/stoic-releases/releases/latest/download/Stoic-mac-x64.dmg", "permanent": false },
+    { "source": "/windows", "destination": "https://github.com/Swastik221/stoic-releases/releases/latest/download/Stoic-windows-setup.exe", "permanent": false }
+  ],
+  "headers": [
+    { "source": "/(.*)", "headers": [{ "key": "X-Content-Type-Options", "value": "nosniff" }, { "key": "X-Frame-Options", "value": "DENY" }, { "key": "Referrer-Policy", "value": "no-referrer" }, { "key": "Permissions-Policy", "value": "camera=(), microphone=(), geolocation=()" }] },
+    { "source": "/assets/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }] }
+  ]
+}

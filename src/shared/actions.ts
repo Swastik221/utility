@@ -48,6 +48,7 @@ export const Action = z.discriminatedUnion('type', [
   z.object({ type: z.literal('quote.add'), text: Quote.shape.text, by: Quote.shape.by }),
   z.object({ type: z.literal('quote.remove'), id }),
   z.object({ type: z.literal('focus.start'), kind: z.enum(['focus', 'tiny', 'break']), minutes: z.number().min(0.05).max(240), taskId: id.nullable() }),
+  z.object({ type: z.literal('focus.adjust'), minutes: z.number().int().min(-240).max(240) }),
   z.object({ type: z.literal('focus.pause') }),
   z.object({ type: z.literal('focus.resume') }),
   z.object({ type: z.literal('focus.stop') }),
@@ -225,6 +226,12 @@ const change = (s: Core, a: Action, now: number, uid: () => string): Core => {
       const running = activeTask(base)?.id === task
       const started = task && a.kind !== 'break' && !running ? reduce(base, { type: 'task.start', id: task }, now, uid) : base
       return { ...started, focus: { kind: a.kind, startedAt: now, minutes: a.minutes, pausedAt: null, pausedFor: 0, taskId: task }, care: a.kind === 'break' ? { ...started.care, lastBreak: now } : started.care }
+    }
+    case 'focus.adjust': {
+      if (!s.focus) return s
+      // Always leaves at least a minute, so taking time off never ends the timer by surprise
+      const gone = ((s.focus.pausedAt ?? now) - s.focus.startedAt - s.focus.pausedFor) / 60_000
+      return { ...s, focus: { ...s.focus, minutes: Math.min(480, Math.max(gone + 1, s.focus.minutes + a.minutes)) } }
     }
     case 'focus.pause': return s.focus && !s.focus.pausedAt ? { ...s, focus: { ...s.focus, pausedAt: now } } : s
     case 'focus.resume': return s.focus?.pausedAt ? { ...s, focus: { ...s.focus, pausedFor: s.focus.pausedFor + Math.max(0, now - s.focus.pausedAt), pausedAt: null } } : s

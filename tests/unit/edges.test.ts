@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { cleanUrl, findLink, isPrivate, readCalendar } from '../../src/main/calendar'
-import { beside, clampTo, nearestSpot, nextSpot, spots, stepTo } from '@shared/roam'
+import { clampTo, nearestSpot, nextSpot, spots, stepTo } from '@shared/roam'
+import { ringRadius, spokes, stageFor, wordsAt } from '@shared/wheel'
 import { looksSecret } from '@shared/secrets'
 
 const ics = (body: string) => `BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:x\r\n${body}\r\nEND:VCALENDAR\r\n`
@@ -62,9 +63,33 @@ describe('roaming', () => {
       for (const s of list) { expect(s.x).toBeGreaterThanOrEqual(a.x); expect(s.x + w).toBeLessThanOrEqual(a.x + a.width); expect(s.y + h).toBeLessThanOrEqual(a.y + a.height) }
       let i = nearestSpot(list, { x: 1e6, y: 1e6 }), p = clampTo(a, { x: -1e6, y: 1e6 }, w, h), v = 0
       for (let k = 0; k < 4000; k++) { const s = stepTo(p, list[i]!, v, 2.1); p = s.p; v = s.speed; if (s.done) i = nextSpot(i, list.length, (k * 7919 % 100) / 100); const q = clampTo(a, p, w, h); expect(Math.abs(q.x - p.x) + Math.abs(q.y - p.y)).toBeLessThan(2) }
-      const card = beside(a, { ...p, width: w, height: h }, 300, 220)
-      expect(card.x).toBeGreaterThanOrEqual(a.x)
     }
+  })
+})
+
+describe('the ring of actions', () => {
+  const area = { x: 0, y: 25, width: 1440, height: 875 }
+  it('keeps every visible action and all words on screen, wherever the mascot stands', () => {
+    for (const w of [104, 136, 176]) { const h = Math.round(w * 1.125)
+      for (const p of [...spots(area, w, h), { x: 640, y: 400 }, { x: 4, y: 25 }, { x: area.width - w, y: 25 }]) {
+        const { bounds: b, anchor: a } = stageFor(area, { ...p, width: w, height: h })
+        expect(b.x).toBeGreaterThanOrEqual(area.x); expect(b.y).toBeGreaterThanOrEqual(area.y)
+        expect(b.x + b.width).toBeLessThanOrEqual(area.x + area.width); expect(b.y + b.height).toBeLessThanOrEqual(area.y + area.height)
+        for (let spin = 0; spin < 8; spin++) {
+          const s = spokes(a, 8, spin), shown = s.filter(x => x.show)
+          expect(shown.length).toBeGreaterThanOrEqual(5)
+          for (const q of shown) { expect(q.x).toBeGreaterThan(20); expect(q.x).toBeLessThan(b.width - 20); expect(q.y).toBeGreaterThan(20); expect(q.y).toBeLessThan(b.height - 20) }
+          for (const q of shown) for (const r of shown) if (q !== r) expect(Math.hypot(q.x - r.x, q.y - r.y)).toBeGreaterThan(48)
+        }
+        const t = wordsAt(a, b, ringRadius(a) + 40)
+        expect(t.left).toBeGreaterThanOrEqual(0); expect(t.left + t.width).toBeLessThanOrEqual(b.width); expect(t.y).toBeGreaterThan(0); expect(t.y).toBeLessThan(b.height)
+      } }
+  })
+  it('brings every action round by spinning', () => {
+    const { anchor } = stageFor(area, { x: 1300, y: 740, width: 136, height: 153 })
+    const seen = new Set<number>()
+    for (let spin = 0; spin < 8; spin++) spokes(anchor, 8, spin).forEach((s, i) => { if (s.show) seen.add(i) })
+    expect(seen.size).toBe(8)
   })
 })
 

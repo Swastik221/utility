@@ -58,7 +58,7 @@ const readPatiently = (name: string): Buffer => {
   for (let i = 0; ; i++) {
     try { return readFileSync(file(name)) } catch (e) {
       if (!BUSY.has((e as NodeJS.ErrnoException).code ?? '')) throw e
-      if (i >= 10) throw new FilesBusy('Mascot could not open its own files. Another program, such as a backup or antivirus tool, may be using them. Nothing was changed. Please try again in a minute.')
+      if (i >= 10) throw new FilesBusy('Stoic could not open its own files. Another program, such as a backup or antivirus tool, may be using them. Nothing was changed. Please try again in a minute.')
       Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 200)
     }
   }

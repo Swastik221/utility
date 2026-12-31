@@ -8,7 +8,7 @@ import { Action, addClip, pruneClips, reduce, revert, UNDOABLE, type Core } from
 import { answer } from '@shared/assistant'
 import { Command, type Page, type Result, type Role } from '@shared/ipc'
 import { focusEnded, nextNudge, type Nudge } from '@shared/nudges'
-import { beside } from '@shared/roam'
+import { stageFor, type Anchor } from '@shared/wheel'
 import { focusLeft } from '@shared/schedule'
 import { emptySecrets, emptyState, Secrets, type AppState, type CalendarStatus, type Meeting } from '@shared/schema'
 import { looksSecret } from '@shared/secrets'
@@ -21,22 +21,23 @@ import { mediaDir, parseState, Store } from './store'
 import { lockDown, makeMain, makePanel, makeQuick, openLink, overlay, registerScheme, roleOf, trusted } from './windows'
 
 const mac = process.platform === 'darwin'
-const RELEASES = 'https://github.com/Swastik221/utility/releases'
+const RELEASES = 'https://github.com/Swastik221/stoic-releases/releases'
 // The test run never touches the real keychain. This switch is ignored in the packaged app.
-if (!app.isPackaged && process.env.MASCOT_TEST) app.commandLine.appendSwitch('use-mock-keychain')
+if (!app.isPackaged && process.env.STOIC_TEST) app.commandLine.appendSwitch('use-mock-keychain')
 
-app.setName('Mascot')
-app.setAppUserModelId('com.swastik221.mascot')
+app.setName('Stoic')
+app.setAboutPanelOptions({ applicationName: 'Stoic', copyright: '© 2026 Swastik', credits: 'Built by Swastik, with coffee' })
+app.setAppUserModelId('com.swastik221.stoic')
 app.enableSandbox()
 registerScheme()
 if (!app.requestSingleInstanceLock()) app.quit()
-else void app.whenReady().then(start).catch(e => { console.error(e); dialog.showErrorBox('Mascot could not start', String(e instanceof Error ? e.message : e)); app.exit(1) })
+else void app.whenReady().then(start).catch(e => { console.error(e); dialog.showErrorBox('Stoic could not start', String(e instanceof Error ? e.message : e)); app.exit(1) })
 
 const uid = () => randomUUID()
 
 function start(): void {
   lockDown()
-  const store = new Store(failing => { notice = failing ? 'Your changes cannot be saved right now. Check that the disk is not full. Mascot keeps trying, so please leave it open.' : null; broadcast() })
+  const store = new Store(failing => { notice = failing ? 'Your changes cannot be saved right now. Check that the disk is not full. Stoic keeps trying, so please leave it open.' : null; broadcast() })
   const loaded = store.load(Date.now())
   let core: Core = { ...loaded.state, journal: loaded.secrets.journal, clips: pruneClips(loaded.secrets.clips, Date.now(), loaded.state.settings.clipboard.keepDays), meetings: [] }
   let calendarUrl = loaded.secrets.calendarUrl
@@ -55,6 +56,10 @@ function start(): void {
   let panel: BrowserWindow | null = null
   let quick: BrowserWindow | null = null
   let panelOpen = false
+  let peek = false
+  let peekTimer: NodeJS.Timeout | null = null
+  let shutAt = 0
+  let anchor: Anchor | null = null
   let quitting = false
   let ready = false
   let firstPage: Page | null = null
@@ -143,41 +148,62 @@ function start(): void {
     main.show(); main.focus()
     if (page) main.webContents.send('page', page)
   }
+  const showing = () => ({ nudge, open: panelOpen, peek, anchor })
+  const tell = () => { panel?.webContents.send('nudge', showing()); mascot.win?.webContents.send('nudge', showing()) }
+  /** Moves the see-through stage with the mascot, and tells it where the mascot stands. */
   const placePanel = () => {
     if (!panel || panel.isDestroyed()) return
-    const b = panel.getBounds()
-    const p = beside(mascot.area(), mascot.bounds(), b.width, b.height)
-    if (p.x !== b.x || p.y !== b.y) panel.setBounds({ ...p, width: b.width, height: b.height })
+    const s = stageFor(mascot.area(), mascot.bounds()), b = panel.getBounds()
+    if (s.bounds.x !== b.x || s.bounds.y !== b.y || s.bounds.width !== b.width || s.bounds.height !== b.height) panel.setBounds(s.bounds)
+    if (JSON.stringify(s.anchor) !== JSON.stringify(anchor)) { anchor = s.anchor; tell() }
   }
-  const showing = () => ({ nudge, open: panelOpen })
-  const showPanel = (focus: boolean) => {
+  const solidPanel = (solid: boolean) => { if (panel && !panel.isDestroyed()) panel.setIgnoreMouseEvents(!solid, { forward: true }) }
+  const showPanel = () => {
     if (!mascot.out) return
     if (!panel || panel.isDestroyed()) {
       panel = makePanel()
       const p = panel
       p.setContentProtection(core.settings.hideFromCapture)
-      p.on('closed', () => { panel = null; panelOpen = false })
-      p.once('ready-to-show', () => { placePanel(); if (panelOpen) { p.show(); p.focus() } else if (nudge) p.showInactive() })
+      p.on('closed', () => { panel = null; panelOpen = false; peek = false })
+      // Clicking anywhere else puts the actions away
+      p.on('blur', () => { if (panelOpen && !capture.busy) { shutAt = Date.now(); closePanel() } })
+      p.once('ready-to-show', () => showPanel())
+      placePanel(); solidPanel(false)
       return
     }
-    panel.webContents.send('nudge', showing())
-    placePanel()
-    if (focus) { panel.show(); panel.focus() } else panel.showInactive()
+    placePanel(); tell()
+    if (panel.webContents.isLoading()) return
+    if (panelOpen) { panel.show(); panel.focus() } else if (nudge || peek) { if (!panel.isVisible()) panel.showInactive() }
   }
-  const closePanel = () => { panelOpen = false; if (nudge) showPanel(false); else panel?.hide() }
-  const togglePanel = () => { if (panelOpen) closePanel(); else { panelOpen = true; showPanel(true) } }
+  /** Hidden a moment late, so whatever was showing can leave gracefully. */
+  const rest = () => { tell(); solidPanel(false); setTimeout(() => { if (!panelOpen && !nudge && !peek) panel?.hide() }, 220) }
+  const closePanel = () => { panelOpen = false; if (nudge) { solidPanel(false); showPanel() } else rest() }
+  const togglePanel = () => { if (panelOpen) closePanel(); else if (Date.now() - shutAt > 300) {
+    panelOpen = true; peek = false
+    // Reaching for the mascot answers whatever it was saying, except a meeting that is about to start
+    if (nudge && nudge.kind !== 'meeting') showNudge(null)
+    showPanel()
+  } }
+  /** Resting the pointer on the mascot shows the time, but only when something is running. */
+  const hover = (on: boolean) => {
+    if (peekTimer) clearTimeout(peekTimer)
+    const running = core.focus !== null || core.tasks.some(t => t.startedAt !== null && !t.doneAt)
+    if (on && (!running || panelOpen || nudge || mascot.held)) return
+    if (on === peek) return
+    peekTimer = setTimeout(() => { if (on && (panelOpen || nudge || mascot.held)) return; peek = on; if (on) showPanel(); else if (!panelOpen && !nudge) rest() }, on ? 140 : 180)
+  }
   const showNudge = (n: Nudge | null) => {
     if (nudgeTimer) clearTimeout(nudgeTimer)
     nudgeTimer = null
     nudge = n
-    mascot.win?.webContents.send('nudge', showing())
-    if (!n) { if (!panelOpen) panel?.hide(); else panel?.webContents.send('nudge', showing()); return }
-    if (panelOpen) panel?.webContents.send('nudge', showing()); else showPanel(false)
+    if (!n) { if (panelOpen) tell(); else rest(); return }
+    peek = false
+    showPanel()
     nudgeTimer = setTimeout(() => showNudge(null), n.kind === 'meeting' || n.kind === 'focus' ? 120_000 : 45_000)
   }
   const callMascot = (out: boolean) => {
     if (out) mascot.show(core.settings.mascotSize, core.settings.hideFromCapture)
-    else { panelOpen = false; showNudge(null); panel?.hide(); mascot.hide() }
+    else { panelOpen = false; peek = false; showNudge(null); panel?.hide(); mascot.hide() }
     if (!out && !mac && (!main || !main.isVisible())) openMain()
   }
   const toggleQuick = (seed?: string) => {
@@ -200,7 +226,7 @@ function start(): void {
       try { if (!globalShortcut.register(keys, f)) shortcutErrors.push(name) } catch { shortcutErrors.push(name) }
     }
     // Test runs on a person's own computer must not take over their keys.
-    if (!core.settings.onboarded || (!app.isPackaged && process.env.MASCOT_TEST && !process.env.CI)) return
+    if (!core.settings.onboarded || (!app.isPackaged && process.env.STOIC_TEST && !process.env.CI)) return
     bind('quick', s.quick, () => toggleQuick())
     bind('screenshot', s.screenshot, () => void takeShot('area'))
     bind('note', s.note, () => toggleQuick('note'))
@@ -227,7 +253,7 @@ function start(): void {
   let tray: Tray | null = null
   let trayKey = ''
   const trayMenu = () => Menu.buildFromTemplate([
-    { label: 'Open Mascot', click: () => openMain('today') },
+    { label: 'Open Stoic', click: () => openMain('today') },
     { label: core.settings.mascotOut ? `Call ${mascotName()} back` : `Send ${mascotName()} out`, enabled: core.settings.onboarded, click: () => act({ type: 'settings.patch', patch: { mascotOut: !core.settings.mascotOut } }) },
     { label: 'Quiet mode', type: 'checkbox', checked: core.settings.quiet, click: () => act({ type: 'settings.patch', patch: { quiet: !core.settings.quiet } }) },
     { type: 'separator' },
@@ -235,7 +261,7 @@ function start(): void {
     { label: 'Take a screenshot', click: () => void takeShot('area') },
     { type: 'separator' },
     { label: 'Settings', click: () => openMain('settings') },
-    { label: 'Quit Mascot', click: () => app.quit() }
+    { label: 'Quit Stoic', click: () => app.quit() }
   ])
   const mascotName = () => (core.settings.mascot === 'custom' ? core.settings.customFaceName || 'My hero' : character(core.settings.mascot).name)
   const refreshTray = () => {
@@ -251,7 +277,7 @@ function start(): void {
     if (img.isEmpty()) return
     if (!mac) img = img.resize({ width: 32, height: 32, quality: 'best' })
     tray = new Tray(img)
-    tray.setToolTip('Mascot')
+    tray.setToolTip('Stoic')
     if (!mac) tray.on('click', () => openMain())
     refreshTray()
   }
@@ -259,8 +285,8 @@ function start(): void {
   // ---------- Utilities ----------
   const takeShot = async (mode: 'screen' | 'area' | 'window'): Promise<Result> => {
     if (capture.busy) return { ok: false, message: 'A capture is already open.' }
-    if (!await screenAllowed()) return { ok: false, message: 'Your Mac needs your permission first. In System Settings, open Privacy and Security, then Screen Recording, and switch on Mascot. Then open Mascot again.' }
-    if (panelOpen) { panelOpen = false; panel?.hide() }
+    if (!await screenAllowed()) return { ok: false, message: 'Your Mac needs your permission first. In System Settings, open Privacy and Security, then Screen Recording, and switch on Stoic. Then open Stoic again.' }
+    if (panelOpen) { panelOpen = false; tell(); panel?.hide() }
     quick?.hide()
     try {
       await new Promise(r => setTimeout(r, 120))
@@ -275,7 +301,7 @@ function start(): void {
       react('eat')
       return { ok: true, message: active ? `Saved, copied and attached to "${active.title}".` : 'Saved and copied.' }
     } catch {
-      return { ok: false, message: mac ? 'Your Mac did not allow a screenshot. Allow Mascot under Screen Recording in System Settings.' : 'The screen could not be captured. Try again.' }
+      return { ok: false, message: mac ? 'Your Mac did not allow a screenshot. Allow Stoic under Screen Recording in System Settings.' : 'The screen could not be captured. Try again.' }
     }
   }
   const copyImage = (img: Electron.NativeImage) => clipboard.write([new ClipboardItem({ 'image/png': new Blob([new Uint8Array(img.toPNG())], { type: 'image/png' }) })])
@@ -334,15 +360,15 @@ function start(): void {
   // ---------- Commands ----------
   const run = async (c: Command, role: Role): Promise<Result> => {
     switch (c.type) {
-      case 'open': panelOpen = false; if (!nudge) panel?.hide(); quick?.hide(); openMain(c.page); return { ok: true }
+      case 'open': panelOpen = false; if (!nudge) rest(); quick?.hide(); openMain(c.page); return { ok: true }
       case 'panel.toggle': togglePanel(); return { ok: true }
       case 'panel.close': closePanel(); return { ok: true }
-      case 'panel.size': if (panel && role === 'panel') { const h = Math.round(Math.min(c.height, mascot.area().height - 20)); if (h !== panel.getBounds().height) panel.setBounds({ ...panel.getBounds(), height: h }); placePanel() } return { ok: true }
+      case 'panel.solid': if (panelOpen || nudge) solidPanel(c.solid); return { ok: true }
       case 'quick.close': quick?.hide(); return { ok: true }
       case 'quick.size': if (quick && role === 'quick') quick.setBounds({ ...quick.getBounds(), width: 640, height: Math.round(c.height) }); return { ok: true }
       case 'mascot.menu': trayMenu().popup(); return { ok: true }
-      case 'mascot.solid': mascot.setSolid(c.solid); return { ok: true }
-      case 'mascot.grab': mascot.grab(c.on); return { ok: true }
+      case 'mascot.solid': mascot.setSolid(c.solid); hover(c.solid); return { ok: true }
+      case 'mascot.grab': mascot.grab(c.on); if (c.on) hover(false); return { ok: true }
       case 'nudge.press': {
         const n = nudge
         if (!n || n.key !== c.key) return { ok: false }
@@ -433,19 +459,19 @@ function start(): void {
       }
       case 'data.export': {
         if (!unlocked) return { ok: false, message: 'Unlock the journal first, because the backup includes it.' }
-        const r = await dialog.showSaveDialog(main!, { defaultPath: join(app.getPath('documents'), 'mascot-backup.json'), filters: [{ name: 'Mascot backup', extensions: ['json'] }] })
+        const r = await dialog.showSaveDialog(main!, { defaultPath: join(app.getPath('documents'), 'stoic-backup.json'), filters: [{ name: 'Stoic backup', extensions: ['json'] }] })
         if (r.canceled || !r.filePath) return { ok: true }
         const { journal, clips: _c, meetings: _m, ...state } = core
-        await writeFile(r.filePath, JSON.stringify({ app: 'mascot', state, journal }, null, 2), { mode: 0o600 })
+        await writeFile(r.filePath, JSON.stringify({ app: 'stoic', state, journal }, null, 2), { mode: 0o600 })
         return { ok: true, message: 'Backup saved. It is not encrypted, so keep it somewhere private.' }
       }
       case 'data.import': {
         if (!unlocked) return { ok: false, message: 'Unlock the journal first.' }
-        const r = await dialog.showOpenDialog(main!, { properties: ['openFile'], filters: [{ name: 'Mascot backup', extensions: ['json'] }] })
+        const r = await dialog.showOpenDialog(main!, { properties: ['openFile'], filters: [{ name: 'Stoic backup', extensions: ['json'] }] })
         if (r.canceled || !r.filePaths[0]) return { ok: true }
         try {
           const raw = JSON.parse(await readFile(r.filePaths[0], 'utf8')) as { app?: string; state?: unknown; journal?: unknown }
-          if (raw.app !== 'mascot') throw new Error()
+          if (raw.app !== 'stoic') throw new Error()
           const state = parseState(raw.state)
           const journal = Secrets.shape.journal.parse(raw.journal)
           const before = core
@@ -455,7 +481,7 @@ function start(): void {
           commit({ ...core, ...state, journal, shots: state.shots.filter(x => has('shots', x.file)), settings: { ...s, customFace: has('images', s.customFace) ? s.customFace : null, mascot: s.mascot === 'custom' && !has('images', s.customFace) ? 'ronin' : s.mascot, coverFile: has('images', s.coverFile) ? s.coverFile : null, cover: s.cover === 'custom' && !has('images', s.coverFile) ? 'generated' : s.cover } })
           history = [{ id: ++undoId, before, after: core, whole: true }]
           return { ok: true, message: 'Backup restored.', undo: undoId }
-        } catch { return { ok: false, message: 'That file is not a Mascot backup, so nothing was changed.' } }
+        } catch { return { ok: false, message: 'That file is not a Stoic backup, so nothing was changed.' } }
       }
       case 'journal.export': {
         if (!unlocked) return { ok: false, message: 'Unlock the journal first.' }
@@ -465,7 +491,7 @@ function start(): void {
         return { ok: true, message: 'Journal saved as a text file. It is not encrypted.' }
       }
       case 'data.erase': {
-        const r = await dialog.showMessageBox(main!, { type: 'warning', buttons: ['Cancel', 'Erase everything'], defaultId: 0, cancelId: 0, message: 'Erase everything in Mascot?', detail: 'This deletes your plans, journal, workouts, notes, screenshots and backups from this computer. It cannot be undone.' })
+        const r = await dialog.showMessageBox(main!, { type: 'warning', buttons: ['Cancel', 'Erase everything'], defaultId: 0, cancelId: 0, message: 'Erase everything in Stoic?', detail: 'This deletes your plans, journal, workouts, notes, screenshots and backups from this computer. It cannot be undone.' })
         if (r.response !== 1) return { ok: true }
         store.erase(); history = []; calendarUrl = ''; passcode = null; unlocked = true
         calendar = { connected: false, host: '', checkedAt: null, error: null }
@@ -477,7 +503,7 @@ function start(): void {
       case 'screen.permission': if (mac) await openScreenSettings(); return { ok: true }
       case 'update.check': {
         try {
-          const res = await fetch('https://api.github.com/repos/Swastik221/utility/releases/latest', { signal: AbortSignal.timeout(10_000), headers: { accept: 'application/vnd.github+json' } })
+          const res = await fetch('https://api.github.com/repos/Swastik221/stoic-releases/releases/latest', { signal: AbortSignal.timeout(10_000), headers: { accept: 'application/vnd.github+json' } })
           if (!res.ok) throw new Error()
           const { tag_name: tag } = z.object({ tag_name: z.string().regex(/^v\d+\.\d+\.\d+$/) }).parse(await res.json())
           const [a, b] = [tag.slice(1), app.getVersion()].map(v => v.split('.').map(Number)) as [number[], number[]]
@@ -497,9 +523,9 @@ function start(): void {
 
   // ---------- Who may ask for what ----------
   const ALLOWED: Record<Role, (t: Command['type']) => boolean> = {
-    main: t => !/^(?:capture\.|quick\.|panel\.size|mascot\.(?:solid|grab))/.test(t),
+    main: t => !/^(?:capture\.|quick\.|panel\.solid|mascot\.(?:solid|grab))/.test(t),
     mascot: t => ['panel.toggle', 'mascot.menu', 'mascot.solid', 'mascot.grab'].includes(t),
-    panel: t => ['open', 'panel.close', 'panel.size', 'nudge.press', 'capture', 'clip.copy', 'shot.copy', 'text.copy', 'meeting.join', 'screen.permission', 'undo'].includes(t),
+    panel: t => ['open', 'panel.close', 'panel.solid', 'nudge.press', 'capture', 'clip.copy', 'shot.copy', 'text.copy', 'meeting.join', 'screen.permission', 'undo'].includes(t),
     quick: t => ['open', 'quick.close', 'quick.size', 'capture', 'text.copy', 'clip.copy'].includes(t),
     capture: t => ['capture.area', 'capture.window', 'capture.cancel'].includes(t)
   }
@@ -534,8 +560,8 @@ function start(): void {
   })
   ipcMain.handle('begin', e => {
     const role = guard(e)
-    const card = role === 'mascot' || role === 'panel'
-    return { nudge: card ? nudge : null, open: card && panelOpen, page: role === 'main' ? firstPage : role === 'quick' ? quickPage : null }
+    const near = role === 'mascot' || role === 'panel'
+    return { ...(near ? showing() : { nudge: null, open: false, peek: false, anchor: null }), page: role === 'main' ? firstPage : role === 'quick' ? quickPage : null }
   })
   ipcMain.handle('capture', e => (guard(e) === 'capture' ? capture.current() : null))
 
@@ -576,12 +602,12 @@ function start(): void {
 
   // ---------- Life of the app ----------
   Menu.setApplicationMenu(mac ? Menu.buildFromTemplate([
-    { label: 'Mascot', submenu: [{ role: 'about' }, { type: 'separator' }, { label: 'Settings', accelerator: 'Cmd+,', click: () => openMain('settings') }, { type: 'separator' }, { role: 'hide' }, { role: 'hideOthers' }, { role: 'unhide' }, { type: 'separator' }, { role: 'quit' }] },
+    { label: 'Stoic', submenu: [{ role: 'about' }, { type: 'separator' }, { label: 'Settings', accelerator: 'Cmd+,', click: () => openMain('settings') }, { type: 'separator' }, { role: 'hide' }, { role: 'hideOthers' }, { role: 'unhide' }, { type: 'separator' }, { role: 'quit' }] },
     { role: 'editMenu' },
     { label: 'Window', submenu: [{ role: 'minimize' }, { role: 'close' }, { role: 'togglefullscreen' }] }
   ]) : null)
   // Lets the test run open the quick bar without pressing real keys. Does nothing in the packaged app.
-  if (!app.isPackaged && process.env.MASCOT_TEST) (app as NodeJS.EventEmitter).on('test:quick', () => toggleQuick('ask'))
+  if (!app.isPackaged && process.env.STOIC_TEST) (app as NodeJS.EventEmitter).on('test:quick', () => toggleQuick('ask'))
   app.on('second-instance', () => openMain())
   app.on('activate', () => { if (!main?.isVisible()) openMain() })
   app.on('window-all-closed', () => { if (!mac) app.quit() })

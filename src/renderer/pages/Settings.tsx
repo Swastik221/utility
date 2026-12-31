@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import type { Settings } from '@shared/schema'
 import { act, command, useDraft, useState$ } from '../ui/bridge'
-import { Btn, Field, Head, NumInput, Seg, Toggle } from '../ui/kit'
+import NOTICES from '../../../build/NOTICES.txt?raw'
+import { Coffee } from '../ui/Coffee'
+import { Btn, Field, Head, Modal, NumInput, Seg, Toggle } from '../ui/kit'
 import { keyLabel } from './Utilities'
 
 const SHORTCUTS: Array<[keyof Settings['shortcuts'], string]> = [['quick', 'Ask or add'], ['screenshot', 'Screenshot'], ['note', 'Quick note'], ['focus', 'Start or end focus'], ['mascot', 'Send mascot out or call back']]
@@ -42,7 +44,7 @@ export const SettingsPage = () => {
   const s = useState$(), set = s.settings
   const put = (patch: Partial<Settings>) => void act({ type: 'settings.patch', patch })
   const [name, setName] = useDraft(set.name, v => put({ name: v.trim() }))
-  const [q, setQ] = useState(''), [by, setBy] = useState('')
+  const [q, setQ] = useState(''), [by, setBy] = useState(''), [notices, setNotices] = useState(false)
   const remind = (k: keyof Settings['remind']) => ({ on: set.remind[k], set: (v: boolean) => put({ remind: { ...set.remind, [k]: v } }) })
   return <div className="page narrow">
     <Head title="Settings" />
@@ -51,7 +53,7 @@ export const SettingsPage = () => {
       <div className="row between setting"><span>Clock</span><Seg label="Clock" value={set.hour12 ? 1 : 0} set={v => put({ hour12: v === 1 })} options={[[1, '6:30 pm'], [0, '18:30']]} /></div><div className="row between setting"><span>Weights</span><Seg label="Weights" value={set.units} set={units => put({ units })} options={[['kg', 'kg'], ['lb', 'lb']]} /></div>
       <div className="row between setting"><span>Motion</span><Seg label="Motion" value={set.motion} set={motion => put({ motion })} options={[['system', 'Follow my computer'], ['reduced', 'Keep it still']]} /></div>
       <Toggle label="Open when I log in" on={set.launchAtLogin} set={launchAtLogin => put({ launchAtLogin })} /></div>
-    {set.theme === 'larpers' && <><h2>Cover</h2><div className="stack"><div className="row between setting"><span>Picture on Today</span><Seg label="Cover" value={set.cover} set={cover => (cover === 'custom' && !set.coverFile ? void command({ type: 'image.pick', use: 'cover' }) : put({ cover }))} options={[['generated', 'New every day'], ['custom', 'My picture'], ['off', 'None']]} /></div>{set.coverFile && <div><Btn k="sm" onClick={() => void command({ type: 'image.pick', use: 'cover' })}>Choose another picture</Btn></div>}</div></>}
+    <><h2>Top of the page</h2><div className="stack"><div className="row between setting"><div><div>{set.theme === 'larpers' ? 'Picture on Today' : 'Figure on Today'}</div><div className="small soft">{set.theme === 'larpers' ? 'A new dithered place every day.' : 'A new mathematical figure every day, with its formula.'}</div></div><Seg label="Cover" value={set.theme === 'nerds' && set.cover === 'custom' ? 'generated' : set.cover} set={cover => (cover === 'custom' && !set.coverFile ? void command({ type: 'image.pick', use: 'cover' }) : put({ cover }))} options={set.theme === 'larpers' ? [['generated', 'New every day'], ['custom', 'My picture'], ['off', 'None']] : [['generated', 'New every day'], ['off', 'None']]} /></div>{set.theme === 'larpers' && set.coverFile && <div><Btn k="sm" onClick={() => void command({ type: 'image.pick', use: 'cover' })}>Choose another picture</Btn></div>}</div></>
     <h2>Daily quote</h2><div className="stack"><Toggle label="Show one real quote a day" hint="From builders, athletes, scientists and philosophers. Each one names its source." on={set.quotes} set={quotes => put({ quotes })} />
       <form className="row" onSubmit={e => { e.preventDefault(); if (q.trim()) void act({ type: 'quote.add', text: q.trim(), by }, 'Added to your rotation.'); setQ(''); setBy('') }}><input aria-label="Your own quote" maxLength={500} placeholder="Add your own" value={q} onChange={e => setQ(e.target.value)} /><input aria-label="Who said it" maxLength={80} style={{ width: 160 }} placeholder="Who said it" value={by} onChange={e => setBy(e.target.value)} /><Btn type="submit">Add</Btn></form>
       {s.quotes.length > 0 && <ul className="lines">{s.quotes.map(x => <li key={x.id}><span className="grow cut">{x.text}</span><span className="small soft">{x.by}</span><Btn k="bare sm" icon="x" aria-label="Remove quote" onClick={() => void act({ type: 'quote.remove', id: x.id }, 'Quote removed.')} /></li>)}</ul>}</div>
@@ -62,6 +64,7 @@ export const SettingsPage = () => {
     <h2>Shortcuts</h2><div className="stack"><p className="small soft">These work from any app.</p>{SHORTCUTS.map(([k, l]) => <KeyBox key={k} label={l} value={set.shortcuts[k]} bad={s.shortcutErrors.includes(k)} set={v => put({ shortcuts: { ...set.shortcuts, [k]: v } })} />)}</div>
     <h2>Journal passcode</h2><div className="stack"><p className="soft">Your journal is always encrypted on this computer. A passcode also hides it from anyone using your account.</p>{s.journalLocked ? <p className="small">Unlock the journal to change its passcode.</p> : <Passcode />}</div>
     <h2>Your data</h2><div className="stack"><p className="soft">Everything stays on this computer. There is no account and no tracking.</p><div className="row wrap"><Btn icon="save" onClick={() => void command({ type: 'data.export' })}>Save a backup</Btn><Btn onClick={() => void command({ type: 'data.import' })}>Restore a backup</Btn><Btn k="danger" onClick={() => void command({ type: 'data.erase' })}>Erase everything</Btn></div></div>
-    <h2>About</h2><div className="row between"><span className="soft">Mascot {s.appVersion}</span><Btn onClick={() => void command({ type: 'update.check' })}>Check for updates</Btn></div>
+    <h2>About</h2><div className="about"><Coffee size={58} /><div className="grow"><p className="madeby">Built by Swastik, with coffee</p><p className="soft small">Stoic {s.appVersion}. © 2026 Swastik. All rights reserved.</p></div><div className="row wrap"><Btn onClick={() => setNotices(true)}>Licences</Btn><Btn onClick={() => void command({ type: 'update.check' })}>Check for updates</Btn></div></div>
+    {notices && <Modal wide title="Software Stoic is built with" close={() => setNotices(false)}><pre className="notices sel">{NOTICES}</pre></Modal>}
   </div>
 }

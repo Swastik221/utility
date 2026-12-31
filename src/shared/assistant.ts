@@ -188,9 +188,9 @@ export const answer = (input: string, s: View, now: number, uid: () => string): 
   }
 
   // Starting and finishing
-  if ((m = /^(?:start|begin|switch to|work on|do)\s+(?:a |the |my )?(?:(\d{1,3}) ?(?:min|minutes?) )?(?:focus|timer|pomodoro)(?: (?:for )?(\d{1,3})(?: ?(?:min|minutes?))?)?$/.exec(q)) || /^focus$/.test(q)) {
-    const n = Math.min(240, Math.max(1, Number(m?.[1] ?? m?.[2] ?? s.settings.focusMinutes)))
-    return say(`${n} minutes${active ?? open[0] ? ` on "${(active ?? open[0])!.title}"` : ''}. ${pick(v, 'Phone away.', 'I will keep it quiet.')}`, { type: 'focus.start', kind: 'focus', minutes: n, taskId: (active ?? open[0])?.id ?? null })
+  if (/^(?:(?:start|begin|do|set)\s+)?(?:a |the |my )?(?:[\d.]+ ?(?:h|hours?|hrs?|m|mins?|minutes?)?(?: \d+ ?m(?:in)?s?)? )?(?:of )?(?:focus|timer|pomodoro)\b/.test(q)) {
+    const n = Math.min(240, Math.max(1, parseTask(raw, now).minutes ?? Number(/\b(\d{1,3})\b/.exec(q)?.[1] ?? s.settings.focusMinutes)))
+    return say(`${cap(duration(n))}${active ?? open[0] ? ` on "${(active ?? open[0])!.title}"` : ''}. ${pick(v, 'Phone away.', 'I will keep it quiet.')}`, { type: 'focus.start', kind: 'focus', minutes: n, taskId: (active ?? open[0])?.id ?? null })
   }
   if ((m = /^(?:start|begin|switch to|work on)\s+(.+)$/.exec(q))) {
     const t = findTask(s.tasks.filter(x => !x.doneAt), m[1]!)
