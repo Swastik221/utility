@@ -1,4 +1,5 @@
 // Signing switches itself on when certificates are present, so the same build works with and without them.
+for (const k of ['CSC_LINK', 'CSC_KEY_PASSWORD', 'APPLE_ID', 'APPLE_APP_SPECIFIC_PASSWORD', 'APPLE_TEAM_ID']) if (process.env[k] === '') delete process.env[k]
 const macSigned = Boolean(process.env.CSC_LINK && process.env.APPLE_ID)
 export default {
   appId: 'com.swastik221.mascot',

@@ -1,5 +1,5 @@
 // Hand-drawn look: boiling ink ribbons, watercolour washes, knit stitches, lamp light.
-const W=1920,H=1080,PI=Math.PI;
+const W=1080,H=1920,PI=Math.PI;
 let ctx,BOIL=0,SEED=1;
 const INK='#2b2224',SOFT='#5a4640',SKIN='#c08a63',SKIN_D='#8f5d43';
 const lerp=(a,b,t)=>a+(b-a)*t, clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
@@ -97,8 +97,8 @@ const RELAX=[[.05,.12,.12],[.02,.1,.1],[.02,.12,.1],[.06,.14,.12]];
 
 // ---------- light ----------
 const LM=()=>LM.c??=mk(W/4,H/4);
-function light(l,amb,o={}){const c=LM(),g=c.getContext('2d');g.setTransform(.25,0,0,.25,0,0);g.globalCompositeOperation='source-over';g.fillStyle=amb;g.fillRect(0,0,W,H);
-  for(const k of l){g.globalCompositeOperation='lighter';const G=g.createRadialGradient(k.x,k.y,0,k.x,k.y,k.r);const f=k.f??1;k.s.forEach(([p,r,gg,b])=>G.addColorStop(p,`rgb(${r*f},${gg*f},${b*f})`));g.fillStyle=G;g.fillRect(0,0,W,H)}
+function light(l,amb,o={}){const c=LM(),g=c.getContext('2d');g.setTransform(.25,0,0,.25,0,0);g.globalCompositeOperation='source-over';g.fillStyle=amb;g.fillRect(0,0,W,H);g.setTransform(new DOMMatrix().scale(.25).multiply(ctx.getTransform()));
+  for(const k of l){g.globalCompositeOperation='lighter';const G=g.createRadialGradient(k.x,k.y,0,k.x,k.y,k.r);const f=k.f??1;k.s.forEach(([p,r,gg,b])=>G.addColorStop(p,`rgb(${r*f},${gg*f},${b*f})`));g.fillStyle=G;g.fillRect(k.x-k.r,k.y-k.r,k.r*2,k.r*2)}
   ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.globalCompositeOperation='multiply';ctx.drawImage(c,0,0,W,H);ctx.restore()}
 const WARM=[[0,255,206,132],[.2,238,178,104],[.42,160,108,60],[.68,64,38,22],[1,0,0,0]];
 function glow(x,y,r,c,a){blob(x,y,r,r,c,a,0,'screen')}
@@ -117,4 +117,4 @@ function lampOn(x,y,s,t,r=430,a=.5){glow(x,y-110*s,r*flick(t),'#ff9f3a',a);ctx.s
   const f=vn(t*7,2)*5;shape([[-13,-70],[-16,-96],[-5+f*.4,-124],[f,-150],[9+f*.4,-120],[16,-94],[12,-70]],'#ffe07a',{w:2.2,ic:'#d9731c',edge:0,mott:0});blob(0,-92,9,24,'#fffbe6',.95);
   ink([[-39,-160],[-42,-118],[-33,-78]],{w:3.4,c:'#fffdf0',a:.9});ink(gl,{closed:true,w:2.8});for(const yy of [-104,-152])ink([[-56,yy],[0,yy+7],[56,yy]],{w:2.2,c:'#3b2d26'});ctx.restore()}
 const rr=(x,y,w,h,r)=>{const o=[];for(const [cx,cy,a] of [[x+w-r,y+r,-PI/2],[x+w-r,y+h-r,0],[x+r,y+h-r,PI/2],[x+r,y+r,PI]])for(let i=0;i<=6;i++)o.push([cx+Math.cos(a+i*PI/12)*r,cy+Math.sin(a+i*PI/12)*r]);return poly(o)};
-function finish(o={}){ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.globalCompositeOperation='multiply';ctx.drawImage(PAPER,0,0);ctx.globalCompositeOperation='multiply';const g=ctx.createRadialGradient(W/2,H*.5,H*.5,W/2,H*.5,W*.62);g.addColorStop(0,'rgba(20,45,52,0)');g.addColorStop(1,'rgba(12,34,42,.6)');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);ctx.restore()}
+function finish(o={}){ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.globalCompositeOperation='multiply';ctx.drawImage(PAPER,0,0);ctx.globalCompositeOperation='multiply';const g=ctx.createRadialGradient(W/2,H*.5,H*.33,W/2,H*.5,H*.62);g.addColorStop(0,'rgba(20,45,52,0)');g.addColorStop(1,'rgba(12,34,42,.6)');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);ctx.restore()}
