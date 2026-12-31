@@ -1,4 +1,4 @@
-The first release of Stoic, the planner for people who refuse to be average.
+Stoic, the planner for people who refuse to be average. This version tidies the sidebar and the About section.
 
 - **Two worlds.** LARPERS, a dark room with one ember. NERDS, a bright notebook with a new mathematical figure every day.
 - **A companion on your screen.** Six pixel faces, four critters, or a face made from your own photo. Rest your pointer on them for the time left, click them and your day fans out.
@@ -8,5 +8,3 @@ The first release of Stoic, the planner for people who refuse to be average.
 - **One real, sourced quote a day.**
 
 **First time opening it?** Stoic is not registered with Apple or Microsoft yet, so your computer will ask you to confirm. On a Mac, open it once, then choose Open Anyway in System Settings, Privacy and Security. On Windows, choose More info, then Run anyway.
-
-Built by Swastik, with coffee.

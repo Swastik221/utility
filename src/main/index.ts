@@ -26,7 +26,7 @@ const RELEASES = 'https://github.com/Swastik221/stoic-releases/releases'
 if (!app.isPackaged && process.env.STOIC_TEST) app.commandLine.appendSwitch('use-mock-keychain')
 
 app.setName('Stoic')
-app.setAboutPanelOptions({ applicationName: 'Stoic', copyright: '© 2026 Swastik', credits: 'Built by Swastik, with coffee' })
+app.setAboutPanelOptions({ applicationName: 'Stoic', copyright: '© 2026 Stoic' })
 app.setAppUserModelId('com.swastik221.stoic')
 app.enableSandbox()
 registerScheme()

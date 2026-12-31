@@ -1,10 +1,10 @@
 {
   "name": "stoic",
   "productName": "Stoic",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "A daily planner with a companion that stays on your screen.",
   "license": "UNLICENSED",
-  "author": "Swastik",
+  "author": "Stoic",
   "homepage": "https://github.com/Swastik221/stoic-releases",
   "type": "module",
   "main": "out/main/index.js",

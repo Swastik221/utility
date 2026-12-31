@@ -2,7 +2,6 @@ import { useState } from 'react'
 import type { Settings } from '@shared/schema'
 import { act, command, useDraft, useState$ } from '../ui/bridge'
 import NOTICES from '../../../build/NOTICES.txt?raw'
-import { Coffee } from '../ui/Coffee'
 import { Btn, Field, Head, Modal, NumInput, Seg, Toggle } from '../ui/kit'
 import { keyLabel } from './Utilities'
 
@@ -64,7 +63,7 @@ export const SettingsPage = () => {
     <h2>Shortcuts</h2><div className="stack"><p className="small soft">These work from any app.</p>{SHORTCUTS.map(([k, l]) => <KeyBox key={k} label={l} value={set.shortcuts[k]} bad={s.shortcutErrors.includes(k)} set={v => put({ shortcuts: { ...set.shortcuts, [k]: v } })} />)}</div>
     <h2>Journal passcode</h2><div className="stack"><p className="soft">Your journal is always encrypted on this computer. A passcode also hides it from anyone using your account.</p>{s.journalLocked ? <p className="small">Unlock the journal to change its passcode.</p> : <Passcode />}</div>
     <h2>Your data</h2><div className="stack"><p className="soft">Everything stays on this computer. There is no account and no tracking.</p><div className="row wrap"><Btn icon="save" onClick={() => void command({ type: 'data.export' })}>Save a backup</Btn><Btn onClick={() => void command({ type: 'data.import' })}>Restore a backup</Btn><Btn k="danger" onClick={() => void command({ type: 'data.erase' })}>Erase everything</Btn></div></div>
-    <h2>About</h2><div className="about"><Coffee size={58} /><div className="grow"><p className="madeby">Built by Swastik, with coffee</p><p className="soft small">Stoic {s.appVersion}. © 2026 Swastik. All rights reserved.</p></div><div className="row wrap"><Btn onClick={() => setNotices(true)}>Licences</Btn><Btn onClick={() => void command({ type: 'update.check' })}>Check for updates</Btn></div></div>
+    <h2>About</h2><div className="about"><div className="grow"><p>Stoic {s.appVersion}</p></div><div className="row wrap"><Btn onClick={() => setNotices(true)}>Licences</Btn><Btn onClick={() => void command({ type: 'update.check' })}>Check for updates</Btn></div></div>
     {notices && <Modal wide title="Software Stoic is built with" close={() => setNotices(false)}><pre className="notices sel">{NOTICES}</pre></Modal>}
   </div>
 }

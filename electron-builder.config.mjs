@@ -4,7 +4,7 @@ const macSigned = Boolean(process.env.CSC_LINK && process.env.APPLE_ID)
 export default {
   appId: 'com.swastik221.stoic',
   productName: 'Stoic',
-  copyright: 'Copyright © 2026 Swastik. All rights reserved.',
+  copyright: 'Copyright © 2026 Stoic. All rights reserved.',
   directories: { output: 'release', buildResources: 'build' },
   files: ['out/**', 'package.json', 'build/icon.png', 'build/trayTemplate*.png', 'LICENSE', '!node_modules/**'],
   extraResources: [{ from: 'build/NOTICES.txt', to: 'NOTICES.txt' }],
