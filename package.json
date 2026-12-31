@@ -25,8 +25,8 @@
     "site": "vite build --config site/vite.config.ts",
     "site:dev": "vite --config site/vite.config.ts",
     "icons": "node scripts/render-icons.mts",
-    "pack:mac": "npm run build && electron-builder --mac --publish never",
-    "pack:win": "npm run build && electron-builder --win --publish never"
+    "pack:mac": "npm run build && electron-builder --mac --publish never --config electron-builder.config.mjs",
+    "pack:win": "npm run build && electron-builder --win --publish never --config electron-builder.config.mjs"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",

@@ -14,6 +14,7 @@ import { emptySecrets, emptyState, Secrets, type AppState, type CalendarStatus, 
 import { looksSecret } from '@shared/secrets'
 import { character } from '@shared/voice'
 import { cleanUrl, fetchCalendar } from './calendar'
+import { readSafely } from './calendar-host'
 import { Capture, importImage, openScreenSettings, saveShot, screenAllowed } from './capture'
 import { Mascot } from './mascot'
 import { mediaDir, parseState, Store } from './store'
@@ -292,7 +293,7 @@ function start(): void {
     loadingCalendar = true
     const from = calendarUrl
     try {
-      const meetings: Meeting[] = await fetchCalendar(from)
+      const meetings: Meeting[] = await fetchCalendar(from, readSafely)
       if (calendarUrl !== from) return { ok: false }
       calendar = { connected: true, host: hostOf(from), checkedAt: Date.now(), error: null }
       core = { ...core, meetings }

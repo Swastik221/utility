@@ -1,0 +1,33 @@
+// Signing switches itself on when certificates are present, so the same build works with and without them.
+const macSigned = Boolean(process.env.CSC_LINK && process.env.APPLE_ID)
+export default {
+  appId: 'com.swastik221.mascot',
+  productName: 'Mascot',
+  copyright: 'Copyright © 2026 Swastik Tiwari',
+  directories: { output: 'release', buildResources: 'build' },
+  files: ['out/**', 'package.json', 'build/icon.png', 'build/trayTemplate*.png', 'LICENSE', 'THIRD_PARTY.md', '!node_modules/**'],
+  asar: true,
+  compression: 'maximum',
+  electronLanguages: ['en', 'en-US'],
+  electronFuses: {
+    runAsNode: false,
+    enableNodeOptionsEnvironmentVariable: false,
+    enableNodeCliInspectArguments: false,
+    enableEmbeddedAsarIntegrityValidation: true,
+    onlyLoadAppFromAsar: true,
+    enableCookieEncryption: true,
+    grantFileProtocolExtraPrivileges: false
+  },
+  mac: {
+    category: 'public.app-category.productivity',
+    icon: 'build/icon.png',
+    target: [{ target: 'dmg', arch: ['arm64', 'x64'] }],
+    artifactName: 'Mascot-mac-${arch}.${ext}',
+    minimumSystemVersion: '13.0',
+    ...(macSigned ? { hardenedRuntime: true, notarize: true } : { identity: '-', hardenedRuntime: false, notarize: false }),
+    extendInfo: { NSScreenCaptureUsageDescription: 'Mascot takes a screenshot only when you ask for one.' }
+  },
+  dmg: { title: 'Mascot', contents: [{ x: 150, y: 200 }, { x: 390, y: 200, type: 'link', path: '/Applications' }], window: { width: 540, height: 400 } },
+  win: { icon: 'build/icon.png', target: [{ target: 'nsis', arch: ['x64'] }], artifactName: 'Mascot-windows-setup.${ext}' },
+  nsis: { oneClick: true, perMachine: false, deleteAppDataOnUninstall: false, createDesktopShortcut: true, shortcutName: 'Mascot' }
+}

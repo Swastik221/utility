@@ -19,9 +19,13 @@ export const cleanUrl = (raw: string): URL | null => {
 
 const PRIVATE = new BlockList()
 for (const [net, bits] of [['0.0.0.0', 8], ['10.0.0.0', 8], ['100.64.0.0', 10], ['127.0.0.0', 8], ['169.254.0.0', 16], ['172.16.0.0', 12], ['192.168.0.0', 16], ['198.18.0.0', 15], ['224.0.0.0', 4], ['240.0.0.0', 4]] as const) PRIVATE.addSubnet(net, bits, 'ipv4')
-for (const [net, bits] of [['::', 127], ['fc00::', 7], ['fe80::', 10], ['ff00::', 8], ['::ffff:0:0', 96]] as const) PRIVATE.addSubnet(net, bits, 'ipv6')
+for (const [net, bits] of [['::', 127], ['fc00::', 7], ['fe80::', 10], ['ff00::', 8], ['64:ff9b::', 96]] as const) PRIVATE.addSubnet(net, bits, 'ipv6')
 /** A public name can still point inside the home or office network, so the address itself is checked too. */
-export const isPrivate = (address: string): boolean => PRIVATE.check(address, isIP(address) === 6 ? 'ipv6' : 'ipv4')
+export const isPrivate = (address: string): boolean => {
+  const a = address.replace(/^::ffff:(?=\d+\.\d+\.\d+\.\d+$)/i, '')
+  const kind = isIP(a)
+  return kind === 0 || /^::ffff:/i.test(a) || PRIVATE.check(a, kind === 6 ? 'ipv6' : 'ipv4')
+}
 const assertPublic = async (host: string): Promise<void> => {
   const found = await lookup(host, { all: true }).catch(() => { throw new Error('Could not reach that address. Check the link and your connection.') })
   if (!found.length || found.some(a => isPrivate(a.address))) throw new Error('That link points inside a private network, so it was refused.')
@@ -47,15 +51,20 @@ export const readCalendar = (text: string, from: number, to: number): Meeting[] 
     const conf = e.component.getFirstPropertyValue('x-google-conference')
     out.push({ id: `${e.uid ?? 'event'}@${a}`.slice(0, 400), title: (e.summary || 'Meeting').slice(0, 300), start: a, end: b, allDay: start.isDate, link: findLink(typeof conf === 'string' ? conf : null, e.location, e.description) })
   }
+  // A calendar file is untrusted, so reading it has a time limit as well as a size limit.
+  const stop = performance.now() + 1500
   const main = events.filter(e => !e.isRecurrenceException())
   for (const e of events) if (e.isRecurrenceException()) main.find(m => m.uid === e.uid)?.relateException(e)
   for (const e of main) {
     if (!e.startDate) continue
+    if (performance.now() > stop) break
     try {
       if (!e.isRecurring()) { push(e, e.startDate, e.endDate); continue }
+      const rules = e.component.getAllProperties('rrule').map(p => String(p.getFirstValue()))
+      if (rules.some(r => /FREQ=(?:SECONDLY|MINUTELY|HOURLY)/i.test(r))) continue
       const it = e.iterator()
       for (let n = 0, next = it.next(); next && n < 20_000; n++, next = it.next()) {
-        if (next.toJSDate().getTime() > to + DAY) break
+        if (next.toJSDate().getTime() > to + DAY || (n % 64 === 0 && performance.now() > stop)) break
         const o = e.getOccurrenceDetails(next)
         push(o.item, o.startDate, o.endDate)
       }
@@ -64,7 +73,8 @@ export const readCalendar = (text: string, from: number, to: number): Meeting[] 
   return out.sort((a, b) => a.start - b.start)
 }
 
-export const fetchCalendar = async (raw: string): Promise<Meeting[]> => {
+type Reader = (text: string, from: number, to: number) => Meeting[] | Promise<Meeting[]>
+export const fetchCalendar = async (raw: string, read: Reader): Promise<Meeting[]> => {
   let url = cleanUrl(raw)
   if (!url) throw new Error('That does not look like a calendar link. It should start with https://')
   const stop = AbortSignal.timeout(20_000)
@@ -83,7 +93,7 @@ export const fetchCalendar = async (raw: string): Promise<Meeting[]> => {
     const text = Buffer.concat(chunks).toString('utf8')
     if (!/BEGIN:VCALENDAR/i.test(text.slice(0, 2000))) throw new Error('That link opened a web page, not a calendar. Use the secret address in iCal format.')
     const now = Date.now()
-    return readCalendar(text, now - DAY, now + 14 * DAY)
+    return read(text, now - DAY, now + 14 * DAY)
   }
   throw new Error('The calendar link redirects too many times.')
 }

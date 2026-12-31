@@ -1,0 +1,72 @@
+name: Build and test
+on:
+  push: { branches: [main, app-v1], tags: ['v*'] }
+  pull_request:
+  workflow_dispatch:
+permissions: { contents: read }
+concurrency: { group: "build-${{ github.ref }}", cancel-in-progress: "${{ !startsWith(github.ref, 'refs/tags/') }}" }
+jobs:
+  test:
+    strategy: { fail-fast: false, matrix: { os: [macos-latest, windows-latest], part: [use, mascot, safety, shots, system] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - if: matrix.part == 'use'
+        run: npm run typecheck && npm test
+      - run: npm run build
+      - run: npx playwright test ${{ matrix.part }}.spec
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: "pictures-${{ matrix.os }}-${{ matrix.part }}", path: test-results, if-no-files-found: ignore, retention-days: 7 }
+  package:
+    strategy: { fail-fast: false, matrix: { include: [{ os: macos-latest, flag: --mac }, { os: windows-latest, flag: --win }] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npm audit --omit=dev --audit-level=low
+      - run: npm run build
+      - run: npx electron-builder ${{ matrix.flag }} --publish never --config electron-builder.config.mjs
+        env: { CSC_IDENTITY_AUTO_DISCOVERY: "false" }
+      - run: node scripts/smoke.mjs
+        env: { SMOKE_SHOT: "smoke-${{ matrix.os }}.png" }
+      - if: runner.os == 'Windows'
+        name: Install it like a customer, then run the installed copy
+        shell: pwsh
+        run: |
+          Start-Process release/Mascot-windows-setup.exe -ArgumentList '/S' -Wait
+          $exe = "$env:LOCALAPPDATA\Programs\mascot\Mascot.exe"
+          if (!(Test-Path $exe)) { Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Depth 2 | Select-Object FullName; throw "not installed" }
+          Get-Process Mascot -ErrorAction SilentlyContinue | Stop-Process -Force
+          node scripts/smoke.mjs $exe
+      - if: runner.os == 'macOS'
+        name: Open the disk image like a customer, then run the copy inside
+        run: |
+          hdiutil attach release/Mascot-mac-arm64.dmg -mountpoint /tmp/mascot-dmg -nobrowse -quiet
+          cp -R /tmp/mascot-dmg/Mascot.app /tmp/Mascot.app && hdiutil detach /tmp/mascot-dmg -quiet
+          codesign --verify --deep --strict /tmp/Mascot.app
+          node scripts/smoke.mjs /tmp/Mascot.app/Contents/MacOS/Mascot
+      - uses: actions/upload-artifact@v4
+        with: { name: "installers-${{ matrix.os }}", path: "release/Mascot-*.*\nsmoke-*.png", retention-days: 14 }
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [test, package]
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { pattern: installers-*, merge-multiple: true, path: all }
+      - run: |
+          mkdir out && find all -name 'Mascot-*.dmg' -o -name 'Mascot-*.exe' | xargs -I{} cp {} out/
+          cd out && sha256sum Mascot-* > SHA256SUMS.txt && cat SHA256SUMS.txt && test "$(ls Mascot-* | wc -l)" = 3
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "Mascot ${GITHUB_REF_NAME#v}" --generate-notes ./*
+        env: { GH_TOKEN: "${{ github.token }}" }
