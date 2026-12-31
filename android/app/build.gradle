@@ -24,8 +24,16 @@ android {
     }
     buildFeatures { buildConfig = true }
     lint { abortOnError = true; checkReleaseBuilds = false; textReport = false; xmlReport = true; checkDependencies = false }
+    signingConfigs {
+        // The real key never lives in this project. Without it, builds are signed for testing only.
+        shop {
+            def key = System.getenv('STOIC_KEYSTORE')
+            if (key) { storeFile file(key); storePassword System.getenv('STOIC_KEYSTORE_PASSWORD'); keyAlias System.getenv('STOIC_KEY_ALIAS') ?: 'stoic'; keyPassword System.getenv('STOIC_KEY_PASSWORD') ?: System.getenv('STOIC_KEYSTORE_PASSWORD') }
+        }
+    }
     buildTypes {
         release {
+            signingConfig System.getenv('STOIC_KEYSTORE') ? signingConfigs.shop : signingConfigs.debug
             minifyEnabled true
             shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'

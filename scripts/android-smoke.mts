@@ -2,7 +2,7 @@
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { _android as android } from '@playwright/test'
-const [apk = '', out = 'android-shots'] = process.argv.slice(2), PKG = 'app.stoic.planner'
+const [apk = '', out = 'android-shots', small = ''] = process.argv.slice(2), PKG = 'app.stoic.planner'
 mkdirSync(out, { recursive: true })
 const raw = (...a: string[]) => execFileSync('adb', a, { maxBuffer: 1 << 28 })
 const sh = (...a: string[]) => raw('shell', ...a).toString()
@@ -20,6 +20,12 @@ if (!device) throw new Error('No Android device')
 device.setDefaultTimeout(30_000)
 const d = Number(/(\d+)\s*$/.exec(sh('wm', 'density').trim())![1]) / 160
 console.log('Android', sh('getprop', 'ro.build.version.release').trim(), sh('wm', 'size').trim(), 'density', d, 'webview', /versionName=([\d.]+)/.exec(sh('dumpsys', 'package', 'com.google.android.webview'))?.[1])
+if (small) {
+  // The slimmed-down build people really install cannot be driven from here, so check that it opens, draws its first page, and does not crash
+  raw('install', '-r', '-g', small); sh('logcat', '-c'); sh('am', 'start', '-W', '-n', `${PKG}/.MainActivity`)
+  await until('the release build opens', () => { sh('uiautomator', 'dump', '/sdcard/ui.xml'); return sh('cat', '/sdcard/ui.xml').includes('LARPERS') }, 60_000); shot('release-build')
+  if (sh('logcat', '-d', '-b', 'crash').includes(PKG)) throw new Error('The release build crashed'); raw('uninstall', PKG)
+}
 raw('install', '-r', '-g', apk)
 // Installing with every permission also allows floating over other apps, which a real person has to allow themselves
 sh('appops', 'set', PKG, 'SYSTEM_ALERT_WINDOW', 'deny'); sh('settings', 'put', 'global', 'hide_error_dialogs', '1'); sh('settings', 'put', 'system', 'screen_off_timeout', '1800000')
